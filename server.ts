@@ -1974,7 +1974,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
 
     try {
       const mpPayload: Record<string, unknown> = {
-        reason: 'FLUENT IMMERSION MEMBERSHIP — Assinatura Mensal (A1 ao C2 + Especializações)',
+        reason: 'Fluent Immersion - Plano Mensal (A1-C2)',
         external_reference: userId,
         payer_email: candidateEmail,
         auto_recurring: {
@@ -2648,7 +2648,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          reason: 'FLUENT IMMERSION MEMBERSHIP — Plano Mensal (A1 ao C2 + Especializações)',
+          reason: 'Fluent Immersion - Plano Mensal (A1-C2)',
           auto_recurring: {
             frequency: 1,
             frequency_type: 'months',
@@ -2704,7 +2704,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          reason: 'FLUENT IMMERSION MEMBERSHIP — Teste de Checkout Mensal (R$ 29,90/mês)',
+          reason: 'Fluent Immersion - Teste Checkout Mensal',
           external_reference: `admin-test-${req.authUser!.id}`,
           payer_email: testEmail,
           auto_recurring: {
