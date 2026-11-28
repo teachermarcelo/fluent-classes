@@ -7,11 +7,11 @@ import type {
   QuizQuestion,
   VocabularyItem,
 } from '../../types/lms';
-import { LEVEL_A1, LEVEL_A2 } from './cefrA1A2';
-import { LEVEL_B1 } from './cefrB1';
-import { LEVEL_B2 } from './cefrB2';
-import { LEVEL_C1, LEVEL_C2 } from './cefrC1C2';
-import { BIBLICAL_LEVEL, BUSINESS_LEVEL, KIDS_LEVEL } from './specializations';
+import { LEVEL_A1, LEVEL_A2 } from './cefrA1A2.ts';
+import { LEVEL_B1 } from './cefrB1.ts';
+import { LEVEL_B2 } from './cefrB2.ts';
+import { LEVEL_C1, LEVEL_C2 } from './cefrC1C2.ts';
+import { BIBLICAL_LEVEL, BUSINESS_LEVEL, KIDS_LEVEL } from './specializations.ts';
 
 /**
  * Guarantee exact pedagogical structure:

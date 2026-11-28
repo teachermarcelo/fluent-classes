@@ -1,5 +1,5 @@
 import type { CEFRLevel, QuizQuestion } from '../../types/lms';
-import { getLevelByCefr } from './lessonEngine';
+import { getLevelByCefr } from './lessonEngine.ts';
 
 export interface ExamDefinition {
   id: string;

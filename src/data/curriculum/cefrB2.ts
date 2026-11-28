@@ -1,5 +1,5 @@
 import type { CourseLevel } from '../../types/lms';
-import { buildLevelFromCompact, type CompactModule } from './cefrB1';
+import { buildLevelFromCompact, type CompactModule } from './cefrB1.ts';
 
 const B2_MODULES: CompactModule[] = [
   {

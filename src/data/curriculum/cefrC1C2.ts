@@ -1,5 +1,5 @@
 import type { CourseLevel } from '../../types/lms';
-import { buildLevelFromCompact, type CompactModule } from './cefrB1';
+import { buildLevelFromCompact, type CompactModule } from './cefrB1.ts';
 
 // Helper for crisp C1 & C2 modules (10 modules × 6 lessons = 60 each)
 function makeModules(

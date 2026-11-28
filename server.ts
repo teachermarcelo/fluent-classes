@@ -6,14 +6,14 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import Database from 'better-sqlite3';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
-import type { CEFRLevel } from './src/types/lms';
+import type { CEFRLevel } from './src/types/lms.ts';
 import {
   PLACEMENT_TEST,
   getLevelFinalExam,
   gradeQuestionAnswer,
   recommendLevelFromPlacement,
-} from './src/data/curriculum/exams';
-import { calculateNextSM2 } from './src/data/curriculum/lessonEngine';
+} from './src/data/curriculum/exams.ts';
+import { calculateNextSM2 } from './src/data/curriculum/lessonEngine.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -2577,6 +2577,11 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       upsert.run('placement_unlocks_level', JSON.stringify(Boolean(placementUnlocksLevel)), now);
     }
     res.json({ settings: getAdminSettingsObject() });
+  });
+
+  // Ensure unmatched /api/* endpoints always return JSON 404 rather than HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Rota da API não encontrada.' });
   });
 
   // ---------------- VITE DEV MIDDLEWARE / STATIC PROD SERVING ----------------
