@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { signInWithPopup } from 'firebase/auth';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AdminBlockHtmlTtsStudio } from '../components/AdminBlockHtmlTtsStudio';
 import { AppLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { getFullLesson } from '../data/curriculum/lessonEngine';
@@ -63,6 +64,7 @@ import {
   fetchAllCustomLessonsFromFirestore,
   googleProvider,
   isVerifiedBootstrapAdmin,
+  saveCustomLessonsBatchToFirestore,
   saveCustomLessonToFirestore,
 } from '../lib/firebase';
 import {
@@ -72,6 +74,8 @@ import {
   type FullLesson,
   type LessonSectionKey,
   type LessonSeed,
+  type SectionHtmlMap,
+  type TtsAudioClip,
 } from '../types/lms';
 import {
   BULK_PROMPT_TEMPLATES,
@@ -80,6 +84,7 @@ import {
   formatQuizLines,
   formatSpeakingLines,
   formatVocabLines,
+  isYouTubeSearchUrl,
   parseBulkLessonsInput,
   parseMaterialsLines,
   parseQuizLines,
@@ -215,6 +220,8 @@ interface SingleLessonFormState {
   materialsText: string;
   sectionOrder: LessonSectionKey[];
   hiddenSections: LessonSectionKey[];
+  sectionHtml: SectionHtmlMap;
+  ttsAudios: TtsAudioClip[];
   isFreePreview: boolean;
   isPublished: boolean;
 }
@@ -251,6 +258,8 @@ const EMPTY_SINGLE_FORM: SingleLessonFormState = {
   materialsText: '',
   sectionOrder: [...DEFAULT_LESSON_SECTION_ORDER],
   hiddenSections: [],
+  sectionHtml: {},
+  ttsAudios: [],
   isFreePreview: false,
   isPublished: true,
 };
@@ -333,6 +342,8 @@ function buildPreviewSeed(form: SingleLessonFormState): LessonSeed {
     customQuiz: parsedQuiz.length > 0 ? parsedQuiz : null,
     sectionOrder: form.sectionOrder,
     hiddenSections: form.hiddenSections,
+    sectionHtml: Object.keys(form.sectionHtml).length > 0 ? form.sectionHtml : undefined,
+    ttsAudios: form.ttsAudios.length > 0 ? form.ttsAudios : undefined,
     videoUrl: form.videoUrl.trim(),
     youtubeUrl: form.youtubeUrl.trim(),
     audioUrl: form.audioUrl.trim(),
@@ -444,6 +455,9 @@ export function AdminCommandCenter() {
                 ? parsed.sectionOrder
                 : [...DEFAULT_LESSON_SECTION_ORDER],
             hiddenSections: Array.isArray(parsed.hiddenSections) ? parsed.hiddenSections : [],
+            sectionHtml:
+              parsed.sectionHtml && typeof parsed.sectionHtml === 'object' ? parsed.sectionHtml : {},
+            ttsAudios: Array.isArray(parsed.ttsAudios) ? parsed.ttsAudios : [],
           };
         }
       }
@@ -566,8 +580,8 @@ export function AdminCommandCenter() {
     if (isVerifiedBootstrapAdmin()) {
       const cloudIds = new Set(cloudLessons.map((l) => l.id));
       const missingInCloud = mergedAll.filter((l) => !cloudIds.has(l.id));
-      for (const item of missingInCloud) {
-        void saveCustomLessonToFirestore(item).catch(() => {});
+      if (missingInCloud.length > 0) {
+        void saveCustomLessonsBatchToFirestore(missingInCloud, 6).catch(() => {});
       }
     }
   };
@@ -591,11 +605,7 @@ export function AdminCommandCenter() {
       }
       const cloudLessons = await fetchAllCustomLessonsFromFirestore().catch(() => [] as LessonSeed[]);
       const mergedAll = mergeCustomLessonSources([getVaultCustomLessons(), customLessons, cloudLessons], true);
-      let syncedCount = 0;
-      for (const item of mergedAll) {
-        const ok = await saveCustomLessonToFirestore(item);
-        if (ok) syncedCount += 1;
-      }
+      const batchResult = await saveCustomLessonsBatchToFirestore(mergedAll, 6);
       setCustomLessons(mergedAll);
       saveVaultCustomLessons(mergedAll);
       if (mergedAll.length > 0) {
@@ -605,7 +615,15 @@ export function AdminCommandCenter() {
         }).catch(() => {});
       }
       await refreshCustomLessons();
-      setFeedback(`Backup na nuvem ativo! ${syncedCount} aula(s) sincronizadas permanentemente para todos os dispositivos e alunos.`);
+      if (batchResult.failed > 0) {
+        setFeedback(
+          `Backup parcial: ${batchResult.saved} aula(s) sincronizadas na nuvem, ${batchResult.failed} com falha (${batchResult.firstError || 'verifique permissões'}).`
+        );
+      } else {
+        setFeedback(
+          `Backup na nuvem ativo! ${batchResult.saved} aula(s) sincronizadas permanentemente para todos os dispositivos e alunos.`
+        );
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('unauthorized-domain')) {
@@ -772,9 +790,13 @@ export function AdminCommandCenter() {
       if (!next.hiddenSections.includes(key)) {
         next.hiddenSections = [...next.hiddenSections, key];
       }
+      const nextSectionHtml = { ...prev.sectionHtml };
+      delete nextSectionHtml[key];
+      next.sectionHtml = nextSectionHtml;
+      next.ttsAudios = prev.ttsAudios.filter((clip) => clip.section !== key);
       return next;
     });
-    setFeedback(`Conteúdo do bloco "${SECTION_BLOCKS_META[key].title}" limpo e ocultado (você pode reativá-lo a qualquer momento).`);
+    setFeedback(`Conteúdo, HTML e áudios TTS do bloco "${SECTION_BLOCKS_META[key].title}" limpos e ocultados (você pode reativá-lo a qualquer momento).`);
   };
 
   const handleBulkFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -853,6 +875,8 @@ export function AdminCommandCenter() {
         customQuiz: parsedQuiz,
         sectionOrder: singleForm.sectionOrder,
         hiddenSections: singleForm.hiddenSections,
+        sectionHtml: singleForm.sectionHtml,
+        ttsAudios: singleForm.ttsAudios,
         customObjectives: singleForm.objectivesText
           .split(/\r?\n/)
           .map((s) => s.trim())
@@ -863,28 +887,40 @@ export function AdminCommandCenter() {
       };
 
       let savedLesson: LessonSeed | null = null;
+      let baseSuccessMsg = '';
       if (singleForm.id) {
         const res = await apiRequest<{ ok: boolean; lesson?: LessonSeed }>(`/api/admin/custom-lessons/${singleForm.id}`, {
           method: 'PUT',
           body: payload,
         });
         savedLesson = res.lesson || { ...buildPreviewSeed(singleForm), id: singleForm.id };
-        setFeedback('Aula atualizada e salva permanentemente!');
+        baseSuccessMsg = 'Aula atualizada e salva permanentemente!';
       } else {
         const res = await apiRequest<{ id: string; ok: boolean; lesson?: LessonSeed }>('/api/admin/custom-lessons', {
           method: 'POST',
           body: payload,
         });
         savedLesson = res.lesson || { ...buildPreviewSeed(singleForm), id: res.id };
-        setFeedback(
-          `Nova aula salva em ${CATEGORY_LABELS[singleForm.category]} (${meta.resolvedCefr}) com sucesso!`
-        );
+        baseSuccessMsg = `Nova aula salva em ${CATEGORY_LABELS[singleForm.category]} (${meta.resolvedCefr}) com sucesso!`;
       }
 
       if (savedLesson) {
         const updatedVault = upsertVaultCustomLessons([savedLesson]);
         setCustomLessons(updatedVault);
-        void saveCustomLessonToFirestore(savedLesson).catch(() => {});
+        if (isVerifiedBootstrapAdmin()) {
+          try {
+            await saveCustomLessonToFirestore(savedLesson);
+            setFeedback(`${baseSuccessMsg} Sincronizada também na nuvem.`);
+          } catch (cloudErr) {
+            setFeedback(
+              `${baseSuccessMsg} (Aviso nuvem: ${cloudErr instanceof Error ? cloudErr.message : 'clique em Sincronizar para reenviar'})`
+            );
+          }
+        } else {
+          setFeedback(baseSuccessMsg);
+        }
+      } else {
+        setFeedback(baseSuccessMsg);
       }
 
       setSingleForm(EMPTY_SINGLE_FORM);
@@ -914,11 +950,17 @@ export function AdminCommandCenter() {
         body: { lessons: parsedBulkItems },
       });
       const createdLessons = res.lessons || [];
+      let cloudSuffix = '';
       if (createdLessons.length > 0) {
         const updatedVault = upsertVaultCustomLessons(createdLessons);
         setCustomLessons(updatedVault);
-        for (const item of createdLessons) {
-          void saveCustomLessonToFirestore(item).catch(() => {});
+        if (isVerifiedBootstrapAdmin()) {
+          const batchResult = await saveCustomLessonsBatchToFirestore(createdLessons, 6);
+          if (batchResult.failed > 0) {
+            cloudSuffix = ` (${batchResult.saved}/${createdLessons.length} sincronizadas na nuvem — clique em "Backup na Nuvem" para reenviar o restante)`;
+          } else {
+            cloudSuffix = ` Todas as ${batchResult.saved} aulas também foram salvas na nuvem!`;
+          }
         }
       }
       setBulkRawText('');
@@ -929,7 +971,7 @@ export function AdminCommandCenter() {
       }
       setUploadedFileName(null);
       setFeedback(
-        `Registro garantido! ${res.count} aula(s) criadas em massa e salvas permanentemente nos níveis e categorias selecionados.`
+        `Registro garantido! ${res.count} aula(s) criadas em massa e salvas nos níveis e categorias selecionados.${cloudSuffix}`
       );
       await Promise.allSettled([loadAll(), refreshCustomLessons()]);
       setContentSubTab('manage');
@@ -981,6 +1023,8 @@ export function AdminCommandCenter() {
       materialsText: (cl.materials || []).map((m) => `${m.label} | ${m.url}`).join('\n'),
       sectionOrder: restoredOrder,
       hiddenSections: Array.isArray(cl.hiddenSections) ? cl.hiddenSections : [],
+      sectionHtml: cl.sectionHtml && typeof cl.sectionHtml === 'object' ? { ...cl.sectionHtml } : {},
+      ttsAudios: Array.isArray(cl.ttsAudios) ? cl.ttsAudios.map((c) => ({ ...c })) : [],
       isFreePreview: Boolean(cl.isFreePreview),
       isPublished: cl.isPublished !== false,
     });
@@ -1453,6 +1497,36 @@ export function AdminCommandCenter() {
                     const Icon = meta.icon;
                     const isHidden = singleForm.hiddenSections.includes(blockKey);
                     const isExpanded = expandedBlocks[blockKey];
+                    const blockClips = singleForm.ttsAudios.filter((c) => c.section === blockKey);
+                    const blockHtmlValue = singleForm.sectionHtml[blockKey] || '';
+
+                    const suggestedBlockText = (() => {
+                      if (blockKey === 'reading') return singleForm.readingText.trim();
+                      if (blockKey === 'listening') return (singleForm.listeningDialogue || singleForm.transcription).trim();
+                      if (blockKey === 'speaking') {
+                        const firstPhrase = singleForm.speakingPhrasesText
+                          .split(/\r?\n/)
+                          .map((l) => l.split('|')[0]?.trim())
+                          .filter(Boolean)
+                          .join(' ');
+                        return firstPhrase || singleForm.speakingPartnerLineEn.trim();
+                      }
+                      if (blockKey === 'writing') return singleForm.writingModelAnswer.trim();
+                      if (blockKey === 'grammar') return singleForm.grammarFormula.trim();
+                      if (blockKey === 'vocabulary') {
+                        return singleForm.vocabText
+                          .split(/\r?\n/)
+                          .map((l) => {
+                            const parts = l.split('|').map((s) => s.trim());
+                            return parts[4] || parts[0] || '';
+                          })
+                          .filter(Boolean)
+                          .slice(0, 5)
+                          .join('. ');
+                      }
+                      if (blockKey === 'video') return singleForm.title.trim();
+                      return '';
+                    })();
 
                     return (
                       <div
@@ -1490,6 +1564,16 @@ export function AdminCommandCenter() {
                                 >
                                   {isHidden ? 'Oculto' : 'Visível'}
                                 </span>
+                                {blockClips.length > 0 && (
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/35">
+                                    TTS ({blockClips.length})
+                                  </span>
+                                )}
+                                {blockHtmlValue.trim().length > 0 && (
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-400/15 text-amber-200 border border-amber-400/30">
+                                    HTML
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[11px] text-indigo-300/85 truncate">{meta.subtitle}</div>
                             </div>
@@ -1566,6 +1650,23 @@ export function AdminCommandCenter() {
                                       placeholder="https://www.youtube.com/watch?v=..."
                                       className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
                                     />
+                                    {(() => {
+                                      const searchMat = parseMaterialsLines(singleForm.materialsText).find((m) =>
+                                        isYouTubeSearchUrl(m.url)
+                                      );
+                                      if (!searchMat || singleForm.youtubeUrl.trim()) return null;
+                                      return (
+                                        <a
+                                          href={searchMat.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-amber-300 hover:text-amber-200"
+                                        >
+                                          <ExternalLink className="w-3 h-3" />
+                                          Abrir busca sugerida no YouTube para escolher o vídeo
+                                        </a>
+                                      );
+                                    })()}
                                   </div>
                                   <div>
                                     <label className="block text-[11px] font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
@@ -1596,15 +1697,29 @@ export function AdminCommandCenter() {
                                 </div>
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                                   <div>
-                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
-                                      <Code2 className="w-3.5 h-3.5 text-amber-300" />
-                                      HTML Personalizado da Aula (sanitizado com segurança)
-                                    </label>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                      <label className="text-[11px] font-semibold text-indigo-200 flex items-center gap-1.5">
+                                        <Code2 className="w-3.5 h-3.5 text-amber-300" />
+                                        HTML Geral da Aula (aceita [tts text="..." accent="en-US"])
+                                      </label>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setSingleForm((p) => ({
+                                            ...p,
+                                            htmlContent: `${p.htmlContent}${p.htmlContent.trim() ? '\n' : ''}<p>[tts text="Hello! Welcome to this English lesson." accent="en-US" label="Ouvir em Inglês (US)"]</p>`,
+                                          }))
+                                        }
+                                        className="px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-[10px] font-bold text-cyan-200 cursor-pointer"
+                                      >
+                                        + Botão TTS
+                                      </button>
+                                    </div>
                                     <textarea
                                       rows={4}
                                       value={singleForm.htmlContent}
                                       onChange={(e) => setSingleForm((p) => ({ ...p, htmlContent: e.target.value }))}
-                                      placeholder="<h3>Resumo Visual</h3><p>Tabelas, listas, destaques e links em HTML...</p>"
+                                      placeholder='<h3>Resumo Visual</h3><p>Tabelas, listas e botões TTS: [tts text="Good morning!" accent="en-US" label="Ouvir"]</p>'
                                       className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 font-mono text-xs text-cyan-200"
                                     />
                                   </div>
@@ -1882,6 +1997,35 @@ export function AdminCommandCenter() {
                                 />
                               </div>
                             )}
+
+                            {/* UNIVERSAL PER-BLOCK HTML + UNLIMITED NATIVE ENGLISH TTS AUDIO STUDIO */}
+                            <AdminBlockHtmlTtsStudio
+                              blockKey={blockKey}
+                              blockTitle={meta.title}
+                              blockHtml={blockHtmlValue}
+                              clips={blockClips}
+                              suggestedText={suggestedBlockText}
+                              onChangeHtml={(nextHtml) =>
+                                setSingleForm((p) => {
+                                  const nextMap = { ...p.sectionHtml };
+                                  if (nextHtml.trim()) {
+                                    nextMap[blockKey] = nextHtml;
+                                  } else {
+                                    delete nextMap[blockKey];
+                                  }
+                                  return { ...p, sectionHtml: nextMap };
+                                })
+                              }
+                              onChangeClips={(nextBlockClips) =>
+                                setSingleForm((p) => ({
+                                  ...p,
+                                  ttsAudios: [
+                                    ...p.ttsAudios.filter((c) => c.section !== blockKey),
+                                    ...nextBlockClips,
+                                  ],
+                                }))
+                              }
+                            />
                           </div>
                         )}
                       </div>
@@ -2240,9 +2384,14 @@ export function AdminCommandCenter() {
                                 Quiz ({item.customQuiz.length})
                               </span>
                             )}
-                            {item.htmlContent && (
+                            {(item.htmlContent || (item.sectionHtml && Object.keys(item.sectionHtml).length > 0)) && (
                               <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 text-[10px] font-bold">
                                 HTML
+                              </span>
+                            )}
+                            {item.ttsAudios && item.ttsAudios.length > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 text-[10px] font-bold">
+                                TTS ({item.ttsAudios.length})
                               </span>
                             )}
                             <button

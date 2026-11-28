@@ -165,6 +165,7 @@ service cloud.firestore {
           'videoUrl', 'youtubeUrl', 'audioUrl', 'transcription', 'htmlContent',
           'sectionOrder', 'hiddenSections', 'customObjectives',
           'focusVocab', 'materials', 'customSpeaking', 'customQuiz',
+          'sectionHtml', 'ttsAudios',
           'isFreePreview', 'isPublished', 'createdAt', 'updatedAt'
         ])
         && data.lessonId is string && data.lessonId == lessonId && isValidId(data.lessonId)
@@ -197,6 +198,8 @@ service cloud.firestore {
         && (!('materials' in data) || (data.materials is list && data.materials.size() <= 15 && (data.materials.size() == 0 || data.materials[0] is map)))
         && (!('customSpeaking' in data) || data.customSpeaking is map)
         && (!('customQuiz' in data) || (data.customQuiz is list && data.customQuiz.size() <= 40 && (data.customQuiz.size() == 0 || data.customQuiz[0] is map)))
+        && (!('sectionHtml' in data) || (data.sectionHtml is map && data.sectionHtml.keys().hasOnly(['video', 'reading', 'listening', 'speaking', 'writing', 'grammar', 'vocabulary', 'exercises'])))
+        && (!('ttsAudios' in data) || (data.ttsAudios is list && data.ttsAudios.size() <= 60 && (data.ttsAudios.size() == 0 || data.ttsAudios[0] is map)))
         && (!('isFreePreview' in data) || data.isFreePreview is bool)
         && data.isPublished is bool
         && data.createdAt is timestamp
@@ -356,8 +359,8 @@ service cloud.firestore {
     // 3. CUSTOM LESSONS COLLECTION (Admin authored, published readable)
     // =========================================================================
     match /customLessons/{lessonId} {
-      allow get: if isValidId(lessonId) && (resource.data.isPublished == true || isAdmin());
-      allow list: if resource.data.isPublished == true || isBootstrapAdmin();
+      allow get: if isValidId(lessonId) && (isAdmin() || (resource != null && resource.data.isPublished == true));
+      allow list: if isBootstrapAdmin() || resource.data.isPublished == true;
 
       allow create: if isValidId(lessonId)
         && isValidCustomLesson(incoming(), lessonId)

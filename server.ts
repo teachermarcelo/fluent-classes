@@ -270,6 +270,8 @@ const additiveCustomCols: [string, string][] = [
   ['speaking_json', "TEXT NOT NULL DEFAULT 'null'"],
   ['exercises_json', "TEXT NOT NULL DEFAULT '[]'"],
   ['writing_model_answer', "TEXT NOT NULL DEFAULT ''"],
+  ['section_html_json', "TEXT NOT NULL DEFAULT '{}'"],
+  ['tts_audios_json', "TEXT NOT NULL DEFAULT '[]'"],
 ];
 for (const [col, def] of additiveCustomCols) {
   if (!customLessonCols.includes(col)) {
@@ -1050,6 +1052,23 @@ export function createApiApp() {
       customQuiz = [];
     }
 
+    let sectionHtml: Record<string, string> = {};
+    let ttsAudios: unknown[] = [];
+    try {
+      const parsedHtml = JSON.parse(String(r.section_html_json || '{}'));
+      if (parsedHtml && typeof parsedHtml === 'object' && !Array.isArray(parsedHtml)) {
+        sectionHtml = parsedHtml as Record<string, string>;
+      }
+    } catch {
+      sectionHtml = {};
+    }
+    try {
+      const parsedTts = JSON.parse(String(r.tts_audios_json || '[]'));
+      if (Array.isArray(parsedTts)) ttsAudios = parsedTts;
+    } catch {
+      ttsAudios = [];
+    }
+
     return {
       id: r.id,
       courseId: r.course_id,
@@ -1082,6 +1101,8 @@ export function createApiApp() {
       hiddenSections: hiddenSections.length > 0 ? hiddenSections : undefined,
       customSpeaking,
       customQuiz: customQuiz.length > 0 ? customQuiz : undefined,
+      sectionHtml: Object.keys(sectionHtml).length > 0 ? sectionHtml : undefined,
+      ttsAudios: ttsAudios.length > 0 ? ttsAudios : undefined,
       isFreePreview: Boolean(r.is_free_preview),
       isPublished: Boolean(r.is_published),
       updatedAt: r.updated_at,
@@ -2717,6 +2738,30 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     const customQuiz = Array.isArray(body.customQuiz) ? body.customQuiz.slice(0, 40) : [];
     const writingModelAnswer =
       typeof body.writingModelAnswer === 'string' ? body.writingModelAnswer.trim().slice(0, 4000) : '';
+    const sectionHtml: Record<string, string> = {};
+    if (body.sectionHtml && typeof body.sectionHtml === 'object' && !Array.isArray(body.sectionHtml)) {
+      const rawMap = body.sectionHtml as Record<string, unknown>;
+      for (const key of validSectionKeys) {
+        if (typeof rawMap[key] === 'string' && rawMap[key].trim()) {
+          sectionHtml[key] = rawMap[key].slice(0, 20000);
+        }
+      }
+    }
+    const ttsAudios = Array.isArray(body.ttsAudios)
+      ? body.ttsAudios
+          .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+          .slice(0, 60)
+          .map((c, idx) => ({
+            id: String(c.id || `tts-${idx + 1}`).slice(0, 64),
+            section: validSectionKeys.has(String(c.section || '')) ? String(c.section) : 'listening',
+            title: String(c.title || `Áudio ${idx + 1}`).slice(0, 120),
+            text: String(c.text || '').slice(0, 4000),
+            accent: c.accent === 'en-GB' ? 'en-GB' : 'en-US',
+            voiceGender: c.voiceGender === 'female' || c.voiceGender === 'male' ? c.voiceGender : 'auto',
+            rate: Number.isFinite(Number(c.rate)) ? Math.min(1.35, Math.max(0.65, Number(c.rate))) : 0.95,
+          }))
+          .filter((c) => c.text.trim().length > 0)
+      : [];
 
     db.prepare(
       `INSERT INTO custom_lessons (
@@ -2725,8 +2770,9 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
         listening_dialogue, writing_prompt_pt, writing_model_answer, focus_vocab_json,
         video_url, youtube_url, audio_url, transcription, html_content, materials_json, objectives_json,
         section_order_json, hidden_sections_json, speaking_json, exercises_json,
+        section_html_json, tts_audios_json,
         is_free_preview, is_published, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         course_id = excluded.course_id,
         category = excluded.category,
@@ -2757,6 +2803,8 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
         hidden_sections_json = excluded.hidden_sections_json,
         speaking_json = excluded.speaking_json,
         exercises_json = excluded.exercises_json,
+        section_html_json = excluded.section_html_json,
+        tts_audios_json = excluded.tts_audios_json,
         is_free_preview = excluded.is_free_preview,
         is_published = excluded.is_published,
         updated_at = excluded.updated_at`
@@ -2791,6 +2839,8 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       JSON.stringify(hiddenSections),
       JSON.stringify(customSpeaking),
       JSON.stringify(customQuiz),
+      JSON.stringify(sectionHtml),
+      JSON.stringify(ttsAudios),
       body.isFreePreview ? 1 : 0,
       body.isPublished === false ? 0 : 1,
       now
@@ -2820,7 +2870,9 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
         (typeof body.grammarTopic === 'string' && body.grammarTopic.trim()) ||
         (typeof body.writingPromptPt === 'string' && body.writingPromptPt.trim()) ||
         (Array.isArray(body.focusVocab) && body.focusVocab.length > 0) ||
-        (Array.isArray(body.customQuiz) && body.customQuiz.length > 0)
+        (Array.isArray(body.customQuiz) && body.customQuiz.length > 0) ||
+        (body.sectionHtml && typeof body.sectionHtml === 'object' && Object.keys(body.sectionHtml as Record<string, unknown>).length > 0) ||
+        (Array.isArray(body.ttsAudios) && body.ttsAudios.length > 0)
     );
     if (!hasAnyContent) {
       res.status(400).json({ error: 'Preencha ao menos um bloco ou campo para criar a aula.' });
@@ -2897,6 +2949,23 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       return;
     }
     const validSectionKeys = new Set(['video', 'reading', 'listening', 'speaking', 'writing', 'grammar', 'vocabulary', 'exercises']);
+    const cleanSectionHtml =
+      b.sectionHtml !== undefined
+        ? JSON.stringify(
+            b.sectionHtml && typeof b.sectionHtml === 'object' && !Array.isArray(b.sectionHtml)
+              ? Object.fromEntries(
+                  Object.entries(b.sectionHtml as Record<string, unknown>)
+                    .filter(([k, v]) => validSectionKeys.has(k) && typeof v === 'string' && v.trim())
+                    .map(([k, v]) => [k, String(v).slice(0, 20000)])
+                )
+              : {}
+          )
+        : String(existing.section_html_json || '{}');
+    const cleanTtsAudios =
+      b.ttsAudios !== undefined
+        ? JSON.stringify(Array.isArray(b.ttsAudios) ? b.ttsAudios.slice(0, 60) : [])
+        : String(existing.tts_audios_json || '[]');
+
     db.prepare(
       `UPDATE custom_lessons
        SET title = ?, course_id = ?, category = ?, level_id = ?, module_number = ?, lesson_number = ?,
@@ -2905,7 +2974,8 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
            writing_prompt_pt = ?, writing_model_answer = ?, focus_vocab_json = ?,
            video_url = ?, youtube_url = ?, audio_url = ?, transcription = ?, html_content = ?,
            materials_json = ?, objectives_json = ?, section_order_json = ?, hidden_sections_json = ?,
-           speaking_json = ?, exercises_json = ?, is_free_preview = ?, is_published = ?, updated_at = ?
+           speaking_json = ?, exercises_json = ?, section_html_json = ?, tts_audios_json = ?,
+           is_free_preview = ?, is_published = ?, updated_at = ?
        WHERE id = ?`
     ).run(
       String(b.title ?? existing.title),
@@ -2947,6 +3017,8 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       b.customQuiz !== undefined
         ? JSON.stringify(Array.isArray(b.customQuiz) ? b.customQuiz.slice(0, 40) : [])
         : String(existing.exercises_json || '[]'),
+      cleanSectionHtml,
+      cleanTtsAudios,
       b.isFreePreview !== undefined ? (b.isFreePreview ? 1 : 0) : existing.is_free_preview,
       b.isPublished !== undefined ? (b.isPublished ? 1 : 0) : existing.is_published,
       new Date().toISOString(),

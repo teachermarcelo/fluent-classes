@@ -41,10 +41,11 @@ import {
 import { apiRequest } from '../lib/api';
 import type { FullLesson } from '../types/lms';
 import { downloadLessonReadingTxt, downloadLessonWorksheetPdf } from '../utils/certificatePdf';
+import { RichLessonHtml, TtsAudioDeck } from '../components/RichLessonHtml';
 import {
   extractYouTubeEmbedUrl,
   isSafeHttpUrl,
-  sanitizeLessonHtml,
+  isYouTubeSearchUrl,
 } from '../utils/mediaSanitizer';
 import { pauseSpeech, resumeSpeech, speakEnglish, stopSpeech, useVoiceRecorder } from '../utils/speech';
 import lessonTeacherImg from '../assets/images/lesson_teacher_preview_1795868426968.jpg';
@@ -190,24 +191,37 @@ export function LessonPlayer({
     return () => stopSpeech();
   }, [lesson?.id, visibleActivities]);
 
-  const sanitizedHtml = useMemo(
-    () => (lesson?.htmlContent ? sanitizeLessonHtml(lesson.htmlContent) : ''),
-    [lesson?.htmlContent]
-  );
+  const youtubeEmbed = useMemo(() => {
+    if (lesson?.youtubeUrl && !isYouTubeSearchUrl(lesson.youtubeUrl)) {
+      const embed = extractYouTubeEmbedUrl(lesson.youtubeUrl);
+      if (embed) return embed;
+    }
+    if (lesson?.videoUrl && !isYouTubeSearchUrl(lesson.videoUrl)) {
+      const embed = extractYouTubeEmbedUrl(lesson.videoUrl);
+      if (embed) return embed;
+    }
+    return null;
+  }, [lesson?.youtubeUrl, lesson?.videoUrl]);
 
-  const youtubeEmbed = useMemo(
-    () => (lesson?.youtubeUrl ? extractYouTubeEmbedUrl(lesson.youtubeUrl) : null),
-    [lesson?.youtubeUrl]
-  );
-
-  const safeDirectVideo = useMemo(
-    () => (lesson?.videoUrl && isSafeHttpUrl(lesson.videoUrl) ? lesson.videoUrl : null),
-    [lesson?.videoUrl]
-  );
+  const safeDirectVideo = useMemo(() => {
+    if (!lesson?.videoUrl || !isSafeHttpUrl(lesson.videoUrl)) return null;
+    if (isYouTubeSearchUrl(lesson.videoUrl) || extractYouTubeEmbedUrl(lesson.videoUrl)) return null;
+    return lesson.videoUrl;
+  }, [lesson?.videoUrl]);
 
   const safeAudioUrl = useMemo(
     () => (lesson?.audioUrl && isSafeHttpUrl(lesson.audioUrl) ? lesson.audioUrl : null),
     [lesson?.audioUrl]
+  );
+
+  const activeSectionTtsClips = useMemo(
+    () => (lesson?.ttsAudios || []).filter((c) => c.section === activeKey && c.text?.trim()),
+    [lesson?.ttsAudios, activeKey]
+  );
+
+  const activeSectionHtml = useMemo(
+    () => (lesson?.sectionHtml?.[activeKey] || '').trim(),
+    [lesson?.sectionHtml, activeKey]
   );
 
   const nextLessonSeed = useMemo(() => {
@@ -621,16 +635,13 @@ export function LessonPlayer({
                     )}
                   </div>
 
-                  {/* Creator Optional Sanitized HTML Block */}
-                  {sanitizedHtml && (
+                  {/* Creator Optional Sanitized HTML Block (supports interactive [tts ...] audio buttons) */}
+                  {lesson.htmlContent && lesson.htmlContent.trim() && (
                     <div className="rounded-xl bg-[#0D1036] border border-violet-400/30 p-5">
                       <div className="text-[11px] font-mono uppercase tracking-wider text-violet-300 mb-2">
                         Conteúdo Complementar da Aula
                       </div>
-                      <div
-                        className="prose prose-invert prose-sm max-w-none text-indigo-100 space-y-2 [&_a]:text-cyan-300 [&_h1]:text-white [&_h2]:text-white [&_h3]:text-amber-300 [&_strong]:text-white"
-                        dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
-                      />
+                      <RichLessonHtml html={lesson.htmlContent} />
                     </div>
                   )}
                 </div>
@@ -1202,6 +1213,28 @@ export function LessonPlayer({
                 </div>
               </div>
             )}
+
+            {/* PER-BLOCK UNLIMITED NATIVE ENGLISH TTS AUDIOS + OPTIONAL BLOCK HTML (available on ALL 8 blocks) */}
+            {(activeSectionTtsClips.length > 0 || activeSectionHtml) && (
+              <div className="px-6 pb-6 space-y-4 border-t border-indigo-400/15 pt-5">
+                {activeSectionTtsClips.length > 0 && (
+                  <TtsAudioDeck
+                    clips={activeSectionTtsClips}
+                    title={`Áudios Nativos em Inglês — ${
+                      visibleActivities.find((a) => a.key === activeKey)?.title || activeKey
+                    }`}
+                  />
+                )}
+                {activeSectionHtml && (
+                  <div className="rounded-xl bg-[#0D1036] border border-cyan-400/25 p-5">
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-300 mb-2">
+                      Material Interativo deste Bloco
+                    </div>
+                    <RichLessonHtml html={activeSectionHtml} />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* BOTTOM 2-CARD STRIP — Objetivos da Aula & Materiais da Aula (Matching Reference Image 3!) */}
@@ -1291,7 +1324,7 @@ export function LessonPlayer({
                 )}
 
                 {(lesson.materials || [])
-                  .filter((m) => m.url && isSafeHttpUrl(m.url))
+                  .filter((m) => m.url && isSafeHttpUrl(m.url) && !isYouTubeSearchUrl(m.url))
                   .map((m) => (
                     <a
                       key={`${m.label}-${m.url}`}

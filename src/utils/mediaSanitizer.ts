@@ -8,6 +8,8 @@ import {
   type LessonMaterialItem,
   type LessonSectionKey,
   type QuizQuestion,
+  type SectionHtmlMap,
+  type TtsAudioClip,
 } from '../types/lms';
 
 /**
@@ -61,6 +63,17 @@ export function extractYouTubeEmbedUrl(raw?: string | null): string | null {
   return null;
 }
 
+export function isYouTubeSearchUrl(raw?: string | null): boolean {
+  if (!raw || typeof raw !== 'string') return false;
+  try {
+    const parsed = new URL(raw.trim());
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    return (host === 'youtube.com' || host === 'm.youtube.com') && parsed.pathname.startsWith('/results');
+  } catch {
+    return false;
+  }
+}
+
 export function isAudioLink(url: string): boolean {
   return /\.(mp3|wav|ogg|m4a|aac|flac)(\?.*)?$/i.test(url.trim());
 }
@@ -69,16 +82,74 @@ export function isDirectVideoLink(url: string): boolean {
   return /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url.trim());
 }
 
+function escapeHtmlAttr(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Expands creator-friendly [tts ...] shortcodes inside HTML into safe interactive
+ * native English TTS buttons before DOMPurify runs.
+ * Supported forms:
+ *   [tts text="Good morning!" accent="en-US" rate="0.95" voice="auto" label="Ouvir em inglês"]
+ *   [tts accent="en-GB"]Good morning![/tts]
+ *   [tts]Good morning![/tts]
+ */
+export function expandTtsShortcodes(rawHtml: string): string {
+  if (!rawHtml) return '';
+
+  // Form 1: [tts ...attrs...]Text inside[/tts]
+  let out = rawHtml.replace(
+    /\[tts([^\]]*)\]([\s\S]*?)\[\/tts\]/gi,
+    (_m, attrsStr: string, innerText: string) => {
+      const cleanText = innerText.replace(/<[^>]+>/g, '').trim();
+      if (!cleanText) return '';
+      const accentMatch = attrsStr.match(/accent\s*=\s*["']?(en-GB|en-US|uk|us)["']?/i);
+      const rateMatch = attrsStr.match(/rate\s*=\s*["']?([0-9.]+)["']?/i);
+      const voiceMatch = attrsStr.match(/voice\s*=\s*["']?(auto|female|male)["']?/i);
+      const labelMatch = attrsStr.match(/label\s*=\s*["']([^"']+)["']/i);
+      const accent = accentMatch && /gb|uk/i.test(accentMatch[1]) ? 'en-GB' : 'en-US';
+      const rate = rateMatch ? String(Math.min(1.35, Math.max(0.65, Number(rateMatch[1]) || 0.95))) : '0.95';
+      const voice = voiceMatch ? voiceMatch[1].toLowerCase() : 'auto';
+      const label = labelMatch ? labelMatch[1].trim() : cleanText;
+      return `<button type="button" class="fi-tts-inline-btn" data-tts="${escapeHtmlAttr(cleanText)}" data-accent="${accent}" data-rate="${rate}" data-voice="${voice}">🔊 ${escapeHtmlAttr(label)}</button>`;
+    }
+  );
+
+  // Form 2: Self-closing [tts text="..." accent="en-US" rate="0.95" label="Ouvir"]
+  out = out.replace(/\[tts\s+([^\]]+)\]/gi, (_m, attrsStr: string) => {
+    const textMatch = attrsStr.match(/text\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+    const cleanText = (textMatch?.[1] || textMatch?.[2] || '').trim();
+    if (!cleanText) return '';
+    const accentMatch = attrsStr.match(/accent\s*=\s*["']?(en-GB|en-US|uk|us)["']?/i);
+    const rateMatch = attrsStr.match(/rate\s*=\s*["']?([0-9.]+)["']?/i);
+    const voiceMatch = attrsStr.match(/voice\s*=\s*["']?(auto|female|male)["']?/i);
+    const labelMatch = attrsStr.match(/label\s*=\s*(?:"([^"]+)"|'([^']+)')/i);
+    const accent = accentMatch && /gb|uk/i.test(accentMatch[1]) ? 'en-GB' : 'en-US';
+    const rate = rateMatch ? String(Math.min(1.35, Math.max(0.65, Number(rateMatch[1]) || 0.95))) : '0.95';
+    const voice = voiceMatch ? voiceMatch[1].toLowerCase() : 'auto';
+    const label = (labelMatch?.[1] || labelMatch?.[2] || cleanText).trim();
+    return `<button type="button" class="fi-tts-inline-btn" data-tts="${escapeHtmlAttr(cleanText)}" data-accent="${accent}" data-rate="${rate}" data-voice="${voice}">🔊 ${escapeHtmlAttr(label)}</button>`;
+  });
+
+  return out;
+}
+
 /**
  * Sanitizes creator-supplied lesson HTML safely via DOMPurify, stripping scripts,
- * inline event handlers, and unsafe URI schemes while preserving rich formatting.
+ * inline event handlers, and unsafe URI schemes while preserving rich formatting
+ * and safe native English TTS triggers (data-tts / [tts ...]).
  */
 export function sanitizeLessonHtml(rawHtml?: string | null): string {
   if (!rawHtml || typeof rawHtml !== 'string') return '';
-  return DOMPurify.sanitize(rawHtml, {
+  const expanded = expandTtsShortcodes(rawHtml);
+  return DOMPurify.sanitize(expanded, {
     ALLOWED_TAGS: [
       'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr',
-      'strong', 'b', 'em', 'i', 'u', 's', 'mark', 'small', 'span', 'div',
+      'strong', 'b', 'em', 'i', 'u', 's', 'mark', 'small', 'span', 'div', 'button',
       'ul', 'ol', 'li', 'blockquote', 'pre', 'code',
       'table', 'thead', 'tbody', 'tr', 'th', 'td',
       'a', 'img', 'audio', 'video', 'source', 'figure', 'figcaption', 'details', 'summary',
@@ -86,6 +157,7 @@ export function sanitizeLessonHtml(rawHtml?: string | null): string {
     ALLOWED_ATTR: [
       'href', 'target', 'rel', 'src', 'alt', 'title', 'controls', 'width', 'height',
       'class', 'colspan', 'rowspan', 'type',
+      'data-tts', 'data-accent', 'data-rate', 'data-voice',
     ],
     ALLOW_DATA_ATTR: false,
     FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input'],
@@ -125,6 +197,8 @@ export interface BulkLessonDraft {
   youtubeUrl?: string;
   audioUrl?: string;
   htmlContent?: string;
+  sectionHtml?: SectionHtmlMap;
+  ttsAudios?: TtsAudioClip[];
   isFreePreview?: boolean;
   isPublished?: boolean;
 }
@@ -258,6 +332,84 @@ export function parseMaterialsLines(raw: string): LessonMaterialItem[] {
       return { label: 'Material Complementar', url: parts[0], type: 'link' as const };
     })
     .filter((m) => isSafeHttpUrl(m.url));
+}
+
+/**
+ * Parses unlimited native English TTS audio lines:
+ *   Bloco | Título | Sotaque (en-US/en-GB) | Velocidade (0.65-1.35) | Texto em inglês
+ * Also accepts shorter forms:
+ *   Bloco | Título | Texto em inglês
+ *   Título | Texto em inglês
+ */
+export function parseTtsLines(
+  raw: string,
+  defaultSection: LessonSectionKey = 'listening',
+  prefix = 'tts'
+): TtsAudioClip[] {
+  return raw
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line, idx) => {
+      const parts = line.split('|').map((s) => s.trim());
+      let section: LessonSectionKey = defaultSection;
+      let title = `Áudio ${idx + 1}`;
+      let accent: 'en-US' | 'en-GB' = 'en-US';
+      let rate = 0.95;
+      let text = '';
+
+      if (parts.length >= 5) {
+        section = normalizeSectionKey(parts[0]) || defaultSection;
+        title = parts[1] || title;
+        accent = /gb|uk|brit/i.test(parts[2]) ? 'en-GB' : 'en-US';
+        const r = Number(parts[3]);
+        rate = Number.isFinite(r) ? Math.min(1.35, Math.max(0.65, r)) : 0.95;
+        text = parts.slice(4).join(' | ');
+      } else if (parts.length === 4) {
+        section = normalizeSectionKey(parts[0]) || defaultSection;
+        title = parts[1] || title;
+        if (/gb|uk|us|en-/i.test(parts[2])) {
+          accent = /gb|uk/i.test(parts[2]) ? 'en-GB' : 'en-US';
+        } else if (Number.isFinite(Number(parts[2]))) {
+          rate = Math.min(1.35, Math.max(0.65, Number(parts[2])));
+        }
+        text = parts[3];
+      } else if (parts.length === 3) {
+        const maybeSec = normalizeSectionKey(parts[0]);
+        if (maybeSec) {
+          section = maybeSec;
+          title = parts[1] || title;
+          text = parts[2];
+        } else {
+          title = parts[0] || title;
+          accent = /gb|uk/i.test(parts[1]) ? 'en-GB' : 'en-US';
+          text = parts[2];
+        }
+      } else if (parts.length === 2) {
+        title = parts[0] || title;
+        text = parts[1];
+      } else {
+        text = parts[0];
+      }
+
+      return {
+        id: `${prefix}-${idx + 1}`,
+        section,
+        title: title.slice(0, 120),
+        text: text.trim().slice(0, 4000),
+        accent,
+        voiceGender: 'auto' as const,
+        rate,
+      };
+    })
+    .filter((c) => Boolean(c.text));
+}
+
+export function formatTtsLines(clips?: TtsAudioClip[]): string {
+  if (!Array.isArray(clips) || clips.length === 0) return '';
+  return clips
+    .map((c) => `${c.section} | ${c.title} | ${c.accent} | ${c.rate ?? 0.95} | ${c.text.replace(/\r?\n/g, ' ')}`)
+    .join('\n');
 }
 
 export function resolveCourseMeta(category: CourseCategory, cefr: string): {
@@ -464,6 +616,58 @@ function parseJsonBulkItems(
       const vid = String(obj.videoUrl || obj.video || '');
       const aud = String(obj.audioUrl || obj.audio || '');
 
+      let resolvedYoutube = isSafeHttpUrl(yt) && !isYouTubeSearchUrl(yt) ? yt : undefined;
+      let resolvedVideo = isSafeHttpUrl(vid) && !isYouTubeSearchUrl(vid) ? vid : undefined;
+      const materialsList: LessonMaterialItem[] = Array.isArray(obj.materials || obj.materiais)
+        ? ((obj.materials || obj.materiais) as Record<string, unknown>[])
+            .map((m) => ({ label: String(m.label || 'Material'), url: String(m.url || ''), type: 'link' as const }))
+            .filter((m) => isSafeHttpUrl(m.url))
+        : [];
+      if (resolvedVideo && extractYouTubeEmbedUrl(resolvedVideo) && !resolvedYoutube) {
+        resolvedYoutube = resolvedVideo;
+        resolvedVideo = undefined;
+      }
+      if (isYouTubeSearchUrl(vid)) {
+        materialsList.push({ label: 'Buscar vídeo sugerido no YouTube', url: vid, type: 'link' });
+      } else if (isYouTubeSearchUrl(yt)) {
+        materialsList.push({ label: 'Buscar vídeo sugerido no YouTube', url: yt, type: 'link' });
+      }
+
+      let sectionHtml: SectionHtmlMap | undefined;
+      const rawSecHtml = obj.sectionHtml || obj.htmlBlocos;
+      if (rawSecHtml && typeof rawSecHtml === 'object' && !Array.isArray(rawSecHtml)) {
+        const cleanMap: SectionHtmlMap = {};
+        for (const [k, v] of Object.entries(rawSecHtml as Record<string, unknown>)) {
+          const norm = normalizeSectionKey(k);
+          if (norm && typeof v === 'string' && v.trim()) {
+            cleanMap[norm] = v.trim().slice(0, 20000);
+          }
+        }
+        if (Object.keys(cleanMap).length > 0) sectionHtml = cleanMap;
+      }
+
+      let ttsAudios: TtsAudioClip[] | undefined;
+      const rawTts = obj.ttsAudios || obj.audiosTTS || obj.tts;
+      if (typeof rawTts === 'string') {
+        const parsedClips = parseTtsLines(rawTts, 'listening', `json-tts-${idx}`);
+        if (parsedClips.length) ttsAudios = parsedClips;
+      } else if (Array.isArray(rawTts)) {
+        const mappedClips: TtsAudioClip[] = rawTts
+          .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+          .slice(0, 60)
+          .map((c, ci) => ({
+            id: String(c.id || `json-tts-${idx}-${ci + 1}`).slice(0, 64),
+            section: normalizeSectionKey(String(c.section || c.bloco || 'listening')) || 'listening',
+            title: String(c.title || c.titulo || `Áudio ${ci + 1}`).slice(0, 120),
+            text: String(c.text || c.texto || '').trim().slice(0, 4000),
+            accent: (c.accent === 'en-GB' || /gb|uk/i.test(String(c.accent || c.sotaque || '')) ? 'en-GB' : 'en-US') as 'en-US' | 'en-GB',
+            voiceGender: (c.voiceGender === 'female' || c.voiceGender === 'male' ? c.voiceGender : 'auto') as 'auto' | 'female' | 'male',
+            rate: Number.isFinite(Number(c.rate)) ? Math.min(1.35, Math.max(0.65, Number(c.rate))) : 0.95,
+          }))
+          .filter((c) => Boolean(c.text));
+        if (mappedClips.length) ttsAudios = mappedClips;
+      }
+
       return {
         ...meta,
         cefr: meta.resolvedCefr,
@@ -500,17 +704,15 @@ function parseJsonBulkItems(
         customObjectives: Array.isArray(obj.customObjectives || obj.objetivos)
           ? ((obj.customObjectives || obj.objetivos) as unknown[]).map((o) => String(o)).filter(Boolean)
           : undefined,
-        materials: Array.isArray(obj.materials || obj.materiais)
-          ? ((obj.materials || obj.materiais) as Record<string, unknown>[])
-              .map((m) => ({ label: String(m.label || 'Material'), url: String(m.url || ''), type: 'link' as const }))
-              .filter((m) => isSafeHttpUrl(m.url))
-          : undefined,
+        materials: materialsList.length > 0 ? materialsList : undefined,
         sectionOrder: sectionOrder && sectionOrder.length > 0 ? sectionOrder : undefined,
         hiddenSections: hiddenSections && hiddenSections.length > 0 ? hiddenSections : undefined,
-        youtubeUrl: isSafeHttpUrl(yt) ? yt : undefined,
-        videoUrl: isSafeHttpUrl(vid) ? vid : undefined,
+        youtubeUrl: resolvedYoutube,
+        videoUrl: resolvedVideo,
         audioUrl: isSafeHttpUrl(aud) ? aud : undefined,
         htmlContent: obj.htmlContent || obj.html ? String(obj.htmlContent || obj.html) : undefined,
+        sectionHtml,
+        ttsAudios,
         isFreePreview: typeof obj.isFreePreview === 'boolean' ? obj.isFreePreview : isFreePreview,
         isPublished: typeof obj.isPublished === 'boolean' ? obj.isPublished : isPublished,
       };
@@ -690,11 +892,16 @@ export function parseBulkLessonsInput(params: {
     return drafts;
   }
 
-  // Mode: 'complete' (blocks separated by ---) supporting all 8 modular lesson sections
-  const blocks = trimmed
-    .split(/\r?\n\s*---\s*\r?\n/)
+  // Mode: 'complete' (blocks separated by ---) supporting all 8 modular lesson sections,
+  // per-block HTML, unlimited native English TTS audios, and clean stripping of file headers/dividers.
+  // Strip optional file header preamble before the first [TAG] or Titulo:/Title: line
+  const firstLessonMarker = trimmed.search(/^(?:\[[^\]]+\]|(?:t[ií]tulo|title)\s*:)/im);
+  const bodyWithoutPreamble = firstLessonMarker > 0 ? trimmed.slice(firstLessonMarker) : trimmed;
+
+  const blocks = bodyWithoutPreamble
+    .split(/\r?\n\s*---+\s*(?:\r?\n|$)/)
     .map((b) => b.trim())
-    .filter(Boolean);
+    .filter((b) => b.length > 0 && !/^[=\-*_~#\s]+$/.test(b));
 
   blocks.forEach((block, idx) => {
     let category = defaultCategory;
@@ -723,10 +930,17 @@ export function parseBulkLessonsInput(params: {
     let youtubeUrl = '';
     let audioUrl = '';
     let htmlContent = '';
+    let ttsRaw = '';
+    const sectionHtmlDraft: SectionHtmlMap = {};
+    const extraMaterials: LessonMaterialItem[] = [];
 
     const lines = block.split(/\r?\n/);
     let activeKey: string | null = null;
     const freeLines: string[] = [];
+
+    const appendSectionHtml = (sec: LessonSectionKey, val: string) => {
+      sectionHtmlDraft[sec] = sectionHtmlDraft[sec] ? `${sectionHtmlDraft[sec]}\n${val}` : val;
+    };
 
     const appendToKey = (key: string, val: string) => {
       switch (key) {
@@ -801,16 +1015,57 @@ export function parseBulkLessonsInput(params: {
           hiddenRaw = hiddenRaw ? `${hiddenRaw},${val}` : val;
           break;
         case 'youtube':
-          if (isSafeHttpUrl(val)) youtubeUrl = val;
+          if (isSafeHttpUrl(val)) {
+            if (isYouTubeSearchUrl(val)) {
+              extraMaterials.push({ label: 'Buscar vídeo sugerido no YouTube', url: val, type: 'link' });
+            } else {
+              youtubeUrl = val;
+            }
+          }
           break;
         case 'video':
-          if (isSafeHttpUrl(val)) videoUrl = val;
+          if (isSafeHttpUrl(val)) {
+            if (isYouTubeSearchUrl(val)) {
+              extraMaterials.push({ label: 'Buscar vídeo sugerido no YouTube', url: val, type: 'link' });
+            } else if (extractYouTubeEmbedUrl(val)) {
+              youtubeUrl = val;
+            } else {
+              videoUrl = val;
+            }
+          }
           break;
         case 'audio':
           if (isSafeHttpUrl(val)) audioUrl = val;
           break;
         case 'html':
           htmlContent = htmlContent ? `${htmlContent}\n${val}` : val;
+          break;
+        case 'audiostts':
+          ttsRaw = ttsRaw ? `${ttsRaw}\n${val}` : val;
+          break;
+        case 'videohtml':
+          appendSectionHtml('video', val);
+          break;
+        case 'readinghtml':
+          appendSectionHtml('reading', val);
+          break;
+        case 'listeninghtml':
+          appendSectionHtml('listening', val);
+          break;
+        case 'speakinghtml':
+          appendSectionHtml('speaking', val);
+          break;
+        case 'writinghtml':
+          appendSectionHtml('writing', val);
+          break;
+        case 'grammarhtml':
+          appendSectionHtml('grammar', val);
+          break;
+        case 'vocabularyhtml':
+          appendSectionHtml('vocabulary', val);
+          break;
+        case 'exerciseshtml':
+          appendSectionHtml('exercises', val);
           break;
         default:
           break;
@@ -819,15 +1074,21 @@ export function parseBulkLessonsInput(params: {
 
     for (let li = 0; li < lines.length; li++) {
       const rawLine = lines[li];
-      if (li === 0 && rawLine.trim().startsWith('[')) {
-        const routed = extractInlineRoutingPrefix(rawLine.trim(), category, cefr);
+      const trimmedLine = rawLine.trim();
+      // Ignore pure decorative separator lines like "========" before a lesson starts
+      if (!activeKey && /^[=\-*_~#]{4,}$/.test(trimmedLine)) {
+        continue;
+      }
+      // Recognize [A1 | Jornada] routing header even if preceded by blank lines or preamble
+      if (!activeKey && trimmedLine.startsWith('[') && trimmedLine.includes(']')) {
+        const routed = extractInlineRoutingPrefix(trimmedLine, category, cefr);
         category = routed.category;
         cefr = routed.cefr;
         if (routed.rest) freeLines.push(routed.rest);
         continue;
       }
       const kv = rawLine.match(
-        /^(t[ií]tulo|title|n[ií]vel|level|cefr|categoria|category|m[oó]dulo|module|aula|lesson|tema|theme|gram[aá]tica|grammar|f[oó]rmula|formula|nota|explica[çc][aã]o|tituloleitura|readingtitle|texto|leitura|reading|tradu[çc][aã]o|transcri[çc][aã]o|transcription|listening|di[aá]logo|speaking|conversa[çc][aã]o|writing|escrita|modeloescrita|writingmodel|vocabul[aá]rio|vocabulary|exerc[ií]cios|exercises|quiz|objetivos|objectives|materiais|materials|ordem|order|ocultar|hide|youtube|v[ií]deo|video|[aá]udio|audio|html)\s*:\s*(.*)$/i
+        /^(t[ií]tulo|title|n[ií]vel|level|cefr|categoria|category|m[oó]dulo|module|aula|lesson|tema|theme|gram[aá]tica|grammar|f[oó]rmula|formula|nota|explica[çc][aã]o|tituloleitura|readingtitle|texto|leitura|reading|tradu[çc][aã]o|transcri[çc][aã]o|transcription|listening|di[aá]logo|speaking|conversa[çc][aã]o|writing|escrita|modeloescrita|writingmodel|vocabul[aá]rio|vocabulary|exerc[ií]cios|exercises|quiz|objetivos|objectives|materiais|materials|ordem|order|ocultar|hide|youtube|v[ií]deo|video|[aá]udio|audio|html|audiostts|tts|videohtml|readinghtml|listeninghtml|speakinghtml|writinghtml|grammarhtml|vocabularyhtml|exerciseshtml)\s*:\s*(.*)$/i
       );
       if (kv) {
         const rawKey = kv[1]
@@ -886,6 +1147,16 @@ export function parseBulkLessonsInput(params: {
           video: 'video',
           audio: 'audio',
           html: 'html',
+          audiostts: 'audiostts',
+          tts: 'audiostts',
+          videohtml: 'videohtml',
+          readinghtml: 'readinghtml',
+          listeninghtml: 'listeninghtml',
+          speakinghtml: 'speakinghtml',
+          writinghtml: 'writinghtml',
+          grammarhtml: 'grammarhtml',
+          vocabularyhtml: 'vocabularyhtml',
+          exerciseshtml: 'exerciseshtml',
         };
         activeKey = keyMap[rawKey] || null;
         if (activeKey && kv[2].trim()) {
@@ -893,8 +1164,8 @@ export function parseBulkLessonsInput(params: {
         }
       } else if (activeKey) {
         appendToKey(activeKey, rawLine);
-      } else if (rawLine.trim()) {
-        freeLines.push(rawLine.trim());
+      } else if (trimmedLine) {
+        freeLines.push(trimmedLine);
       }
     }
 
@@ -910,15 +1181,19 @@ export function parseBulkLessonsInput(params: {
     const customSpeaking: CustomSpeakingData | null =
       speakingPhrases.length > 0 ? { phrases: speakingPhrases } : null;
     const customQuiz = exercisesRaw ? parseQuizLines(exercisesRaw, `bulk-q-${idx}`) : null;
+    // Support both newline-separated and semicolon-separated objectives
     const customObjectives = objectivesRaw
       ? objectivesRaw
-          .split(/\r?\n/)
+          .split(/\r?\n|;/)
           .map((s) => s.replace(/^[-•*]\s*/, '').trim())
           .filter(Boolean)
+          .slice(0, 10)
       : undefined;
-    const materials = materialsRaw ? parseMaterialsLines(materialsRaw) : undefined;
+    const parsedMaterials = materialsRaw ? parseMaterialsLines(materialsRaw) : [];
+    const combinedMaterials = [...parsedMaterials, ...extraMaterials];
     const sectionOrder = orderRaw ? parseSectionList(orderRaw) : undefined;
     const hiddenSections = hiddenRaw ? parseSectionList(hiddenRaw) : undefined;
+    const ttsAudios = ttsRaw ? parseTtsLines(ttsRaw, 'listening', `bulk-tts-${idx}`) : undefined;
 
     const meta = resolveCourseMeta(category, cefr);
     drafts.push({
@@ -943,13 +1218,15 @@ export function parseBulkLessonsInput(params: {
       customSpeaking,
       customQuiz: customQuiz && customQuiz.length > 0 ? customQuiz : null,
       customObjectives: customObjectives && customObjectives.length > 0 ? customObjectives : undefined,
-      materials: materials && materials.length > 0 ? materials : undefined,
+      materials: combinedMaterials.length > 0 ? combinedMaterials : undefined,
       sectionOrder: sectionOrder && sectionOrder.length > 0 ? sectionOrder : undefined,
       hiddenSections: hiddenSections && hiddenSections.length > 0 ? hiddenSections : undefined,
       videoUrl: videoUrl || undefined,
       youtubeUrl: youtubeUrl || undefined,
       audioUrl: audioUrl || undefined,
       htmlContent: htmlContent || undefined,
+      sectionHtml: Object.keys(sectionHtmlDraft).length > 0 ? sectionHtmlDraft : undefined,
+      ttsAudios: ttsAudios && ttsAudios.length > 0 ? ttsAudios : undefined,
       isFreePreview,
       isPublished,
     });
@@ -959,14 +1236,13 @@ export function parseBulkLessonsInput(params: {
 }
 
 export const BULK_PROMPT_TEMPLATES = {
-  blocks: `Atue como professor especialista de inglês (CEFR A1–C2). Crie [QUANTIDADE, ex: 5] aulas completas no formato exato de blocos abaixo, separando cada aula com uma linha contendo apenas "---". Todos os campos são opcionais, mas siga exatamente os nomes das chaves para importação automática:
+  blocks: `Atue como professor especialista de inglês (CEFR A1–C2). Crie [QUANTIDADE, ex: 5] aulas completas no formato exato de blocos abaixo, separando cada aula com uma linha contendo apenas "---". Todos os campos são opcionais, incluindo HTML individual por bloco e áudios TTS nativos ilimitados:
 
 [A1 | Jornada]
 Titulo: Ordering Coffee Like a Native
 Modulo: 1
 Tema: Café e Rotina
 Youtube: https://www.youtube.com/watch?v=EXEMPLO
-Audio: https://exemplo.com/audio.mp3
 Objetivos:
 Pedir bebidas educadamente usando "I would like"
 Entender perguntas comuns de atendentes
@@ -982,6 +1258,7 @@ ModeloEscrita: Good afternoon! I would like an iced tea and a cheese sandwich, p
 Grammar: Polite Requests with "Would like"
 Formula: Subject + would like + noun / to + verb
 Explicacao: Usamos "would like" para fazer pedidos educados em restaurantes, lojas e reuniões. É mais polido do que "I want".
+GrammarHTML: <p>Compare e ouça a diferença: [tts text="I want a coffee." accent="en-US" label="Direto (I want)"] vs [tts text="I would like a coffee, please." accent="en-US" label="Educado (Would like)"]</p>
 Vocabulary:
 beverage | bebida | /ˈbev.ər.ɪdʒ/ | noun | Would you like a hot beverage?
 receipt | recibo | /rɪˈsiːt/ | noun | Here is your receipt, thank you!
@@ -989,12 +1266,18 @@ to go | para viagem | /tuː ɡoʊ/ | expression | I will take my coffee to go.
 Exercises:
 Qual forma é mais educada para pedir um café em inglês? | I want coffee ; I would like a coffee, please ; Give me coffee ; Coffee now | I would like a coffee, please | "Would like" é a estrutura padrão de cortesia em inglês.
 O que significa "for here or to go"? | Quente ou gelado ; Para consumir aqui ou para viagem ; Com açúcar ou sem ; Dinheiro ou cartão | Para consumir aqui ou para viagem | Expressão muito usada em cafeterias e restaurantes.
-HTML: <h3>Dica Cultural</h3><p>Nos EUA e Reino Unido, dizer <strong>"please"</strong> e <strong>"thank you"</strong> faz toda diferença no atendimento.</p>
+AudiosTTS:
+listening | Diálogo Principal (Lento US) | en-US | 0.85 | Barista: Good morning! What can I get for you? Lucas: Hi! I would like a medium cappuccino, please.
+listening | Diálogo Principal (Britânico UK) | en-GB | 0.95 | Barista: Good morning! What can I get for you? Lucas: Hi! I would like a medium cappuccino, please.
+speaking | Treino de Pronúncia | en-US | 0.9 | I would like a coffee, please. Can I pay by card?
+HTML: <h3>Dica Cultural</h3><p>Nos EUA e Reino Unido, dizer <strong>"please"</strong> e <strong>"thank you"</strong> faz toda diferença. [tts text="Could I have the receipt, please?" accent="en-GB" label="Ouvir exemplo UK"]</p>
 Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
 ---
 
 Regras importantes:
 - Use tags no topo de cada bloco: [A1 | Jornada], [A2 | Jornada], [B1 | Business], [B2 | Biblical], [KIDS | Kids].
+- Chaves opcionais de HTML por bloco: VideoHTML, ReadingHTML, ListeningHTML, SpeakingHTML, WritingHTML, GrammarHTML, VocabularyHTML, ExercisesHTML.
+- Você pode inserir quantos áudios TTS quiser usando "AudiosTTS:" (Bloco | Título | en-US ou en-GB | Velocidade | Texto em inglês) ou direto no HTML com [tts text="Frase em inglês" accent="en-US" label="Ouvir"].
 - Não adicione texto explicativo antes ou depois dos blocos. Entregue apenas o conteúdo pronto para colar.
 - Tema das aulas que eu quero agora: [DIGITE AQUI SEUS TEMAS E NÍVEIS]`,
 
@@ -1042,6 +1325,18 @@ Regras importantes:
         "options": ["am", "is", "are", "be"],
         "correctAnswer": "is",
         "explanationPt": "Para 'she', o verbo To Be no presente é sempre 'is'."
+      }
+    ],
+    "sectionHtml": {
+      "grammar": "<p>Ouça os exemplos: [tts text='I am from Brazil. She is from London.' accent='en-US' label='Ouvir exemplos US']</p>"
+    },
+    "ttsAudios": [
+      {
+        "section": "listening",
+        "title": "Diálogo Completo (US)",
+        "accent": "en-US",
+        "rate": 0.9,
+        "text": "Mark: Hi! I am Mark. Where are you from? Clara: Nice to meet you, Mark! I am from Brazil."
       }
     ],
     "htmlContent": "<h3>Resumo Rápido</h3><p>Lembre-se: <strong>I am</strong>, <strong>You are</strong>, <strong>He/She is</strong>.</p>",

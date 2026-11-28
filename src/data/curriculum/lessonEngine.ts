@@ -225,6 +225,7 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
             customOverride.grammarNotePt || 'Observe a ordem natural das palavras em inglês e pratique em voz alta.',
           writingPromptPt:
             customOverride.writingPromptPt || `Escreva um pequeno parágrafo em inglês sobre "${customOverride.title}".`,
+          writingModelAnswer: customOverride.writingModelAnswer,
           isFreePreview: Boolean(customOverride.isFreePreview),
           category: customOverride.category,
           videoUrl: customOverride.videoUrl,
@@ -234,6 +235,12 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
           htmlContent: customOverride.htmlContent,
           materials: customOverride.materials,
           customObjectives: customOverride.customObjectives,
+          sectionOrder: customOverride.sectionOrder,
+          hiddenSections: customOverride.hiddenSections,
+          customSpeaking: customOverride.customSpeaking,
+          customQuiz: customOverride.customQuiz,
+          sectionHtml: customOverride.sectionHtml,
+          ttsAudios: customOverride.ttsAudios,
         }
       : null;
 
@@ -547,6 +554,8 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
     materials: seed.materials,
     sectionOrder: seed.sectionOrder,
     hiddenSections: seed.hiddenSections,
+    sectionHtml: seed.sectionHtml,
+    ttsAudios: seed.ttsAudios,
   };
 }
 

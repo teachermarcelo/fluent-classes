@@ -366,6 +366,14 @@
           "type": "array",
           "description": "Optional custom multiple-choice exercise maps (max 40)."
         },
+        "sectionHtml": {
+          "type": "object",
+          "description": "Optional per-section rich HTML map keyed by modular lesson section (max 8 keys)."
+        },
+        "ttsAudios": {
+          "type": "array",
+          "description": "Optional native English TTS audio clip maps across lesson blocks (max 60)."
+        },
         "isFreePreview": {
           "type": "boolean"
         },

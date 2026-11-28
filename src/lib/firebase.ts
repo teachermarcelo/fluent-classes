@@ -26,6 +26,8 @@ import type {
   LessonProgressRecord,
   LessonSectionKey,
   LessonSeed,
+  SectionHtmlMap,
+  TtsAudioClip,
   UserProfile,
   VocabProgressRecord,
 } from '../types/lms';
@@ -537,6 +539,43 @@ function mapFirestoreDocToLessonSeed(docId: string, data: Record<string, unknown
       })
     : undefined;
 
+  let sectionHtml: SectionHtmlMap | undefined;
+  if (data.sectionHtml && typeof data.sectionHtml === 'object' && !Array.isArray(data.sectionHtml)) {
+    const rawMap = data.sectionHtml as Record<string, unknown>;
+    const cleanMap: SectionHtmlMap = {};
+    for (const key of VALID_SECTION_KEYS) {
+      if (typeof rawMap[key] === 'string' && rawMap[key].trim()) {
+        cleanMap[key] = rawMap[key];
+      }
+    }
+    if (Object.keys(cleanMap).length > 0) sectionHtml = cleanMap;
+  }
+
+  const ttsAudios: TtsAudioClip[] | undefined = Array.isArray(data.ttsAudios)
+    ? data.ttsAudios
+        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+        .map((item, idx) => {
+          const sec = VALID_SECTION_KEYS.includes(item.section as LessonSectionKey)
+            ? (item.section as LessonSectionKey)
+            : 'listening';
+          const accent: 'en-US' | 'en-GB' = item.accent === 'en-GB' ? 'en-GB' : 'en-US';
+          const voiceGender: 'auto' | 'female' | 'male' =
+            item.voiceGender === 'female' || item.voiceGender === 'male' ? item.voiceGender : 'auto';
+          const rateNum = Number(item.rate);
+          const rate = Number.isFinite(rateNum) ? clampNumber(rateNum, 0.65, 1.35) : 0.95;
+          return {
+            id: String(item.id || `tts-${idx + 1}`),
+            section: sec,
+            title: String(item.title || `Áudio ${idx + 1}`),
+            text: String(item.text || ''),
+            accent,
+            voiceGender,
+            rate,
+          };
+        })
+        .filter((c) => Boolean(c.text.trim()))
+    : undefined;
+
   return {
     id: String(data.lessonId || docId),
     courseId: String(data.courseId || 'english-master-journey'),
@@ -572,6 +611,8 @@ function mapFirestoreDocToLessonSeed(docId: string, data: Record<string, unknown
     hiddenSections: hiddenSections && hiddenSections.length > 0 ? hiddenSections : undefined,
     customSpeaking,
     customQuiz: customQuiz && customQuiz.length > 0 ? customQuiz : undefined,
+    sectionHtml,
+    ttsAudios: ttsAudios && ttsAudios.length > 0 ? ttsAudios : undefined,
     isFreePreview: Boolean(data.isFreePreview),
     isPublished: data.isPublished !== false,
   };
@@ -698,6 +739,37 @@ function buildFirestoreLessonPayload(lesson: LessonSeed, safeId: string): Record
     if (cleanQuiz.length > 0) payload.customQuiz = cleanQuiz;
   }
 
+  if (lesson.sectionHtml && typeof lesson.sectionHtml === 'object') {
+    const cleanMap: Record<string, string> = {};
+    for (const key of VALID_SECTION_KEYS) {
+      const val = lesson.sectionHtml[key];
+      if (typeof val === 'string' && val.trim()) {
+        cleanMap[key] = val.slice(0, 20000);
+      }
+    }
+    if (Object.keys(cleanMap).length > 0) {
+      payload.sectionHtml = cleanMap;
+    }
+  }
+
+  if (Array.isArray(lesson.ttsAudios) && lesson.ttsAudios.length > 0) {
+    const cleanClips = lesson.ttsAudios
+      .slice(0, 60)
+      .map((c, idx) => ({
+        id: String(c.id || `tts-${idx + 1}`).slice(0, 64),
+        section: VALID_SECTION_KEYS.includes(c.section) ? c.section : 'listening',
+        title: String(c.title || `Áudio ${idx + 1}`).slice(0, 120),
+        text: String(c.text || '').slice(0, 4000),
+        accent: c.accent === 'en-GB' ? 'en-GB' : 'en-US',
+        voiceGender: c.voiceGender === 'female' || c.voiceGender === 'male' ? c.voiceGender : 'auto',
+        rate: Number.isFinite(Number(c.rate)) ? clampNumber(Number(c.rate), 0.65, 1.35) : 0.95,
+      }))
+      .filter((c) => c.text.trim().length > 0);
+    if (cleanClips.length > 0) {
+      payload.ttsAudios = cleanClips;
+    }
+  }
+
   return payload;
 }
 
@@ -719,7 +791,7 @@ export async function saveCustomLessonToFirestore(lesson: LessonSeed): Promise<b
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(ref, {
+      await setDoc(ref, {
         ...payload,
         createdAt: existingSnap.data()?.createdAt ?? serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -729,6 +801,34 @@ export async function saveCustomLessonToFirestore(lesson: LessonSeed): Promise<b
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
+}
+
+export async function saveCustomLessonsBatchToFirestore(
+  lessons: LessonSeed[],
+  concurrency = 6
+): Promise<{ saved: number; failed: number; firstError?: string }> {
+  if (!isVerifiedBootstrapAdmin() || lessons.length === 0) {
+    return { saved: 0, failed: 0 };
+  }
+  let saved = 0;
+  let failed = 0;
+  let firstError: string | undefined;
+
+  for (let i = 0; i < lessons.length; i += concurrency) {
+    const chunk = lessons.slice(i, i + concurrency);
+    const results = await Promise.allSettled(chunk.map((item) => saveCustomLessonToFirestore(item)));
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value) {
+        saved += 1;
+      } else {
+        failed += 1;
+        if (!firstError && r.status === 'rejected') {
+          firstError = r.reason instanceof Error ? r.reason.message : String(r.reason);
+        }
+      }
+    }
+  }
+  return { saved, failed, firstError };
 }
 
 export async function deleteCustomLessonFromFirestore(lessonId: string): Promise<boolean> {

@@ -197,6 +197,18 @@ export interface LessonMaterialItem {
   type?: 'pdf' | 'audio' | 'link';
 }
 
+export interface TtsAudioClip {
+  id: string;
+  section: LessonSectionKey;
+  title: string;
+  text: string;
+  accent: 'en-US' | 'en-GB';
+  voiceGender?: 'auto' | 'female' | 'male';
+  rate?: number;
+}
+
+export type SectionHtmlMap = Partial<Record<LessonSectionKey, string>>;
+
 export interface LessonSeed {
   id: string;
   courseId: string;
@@ -233,6 +245,8 @@ export interface LessonSeed {
   hiddenSections?: LessonSectionKey[];
   customSpeaking?: CustomSpeakingData | null;
   customQuiz?: QuizQuestion[] | null;
+  sectionHtml?: SectionHtmlMap;
+  ttsAudios?: TtsAudioClip[];
   updatedAt?: string;
 }
 
@@ -276,6 +290,8 @@ export interface FullLesson {
   materials?: LessonMaterialItem[];
   sectionOrder?: LessonSectionKey[];
   hiddenSections?: LessonSectionKey[];
+  sectionHtml?: SectionHtmlMap;
+  ttsAudios?: TtsAudioClip[];
 }
 
 export interface CourseModule {
