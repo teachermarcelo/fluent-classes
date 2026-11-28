@@ -19,18 +19,28 @@ interface AuthContextValue {
   profile: UserProfile | null;
   customLessons: LessonSeed[];
   loading: boolean;
+  isRealAdmin: boolean;
+  viewAsStudent: boolean;
+  studentPreviewSubscribed: boolean;
+  hasFullAccess: boolean;
+  checkoutBusy: boolean;
+  setViewAsStudent: (value: boolean) => void;
+  setStudentPreviewSubscribed: (value: boolean) => void;
+  startDirectCheckout: (payerEmailOverride?: string) => Promise<void>;
   refreshDashboard: () => Promise<void>;
   refreshCustomLessons: () => Promise<void>;
-  loginWithGoogle: () => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
-  register: (fullName: string, email: string, password: string) => Promise<void>;
+  loginWithGoogle: (nextOverride?: string | null) => Promise<UserProfile>;
+  login: (email: string, password: string, nextOverride?: string | null) => Promise<UserProfile>;
+  register: (fullName: string, email: string, password: string, nextOverride?: string | null) => Promise<UserProfile>;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [route, setRoute] = useState<string>(() => window.location.pathname || '/');
+  const [route, setRoute] = useState<string>(
+    () => `${window.location.pathname}${window.location.search}` || '/'
+  );
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isFirebaseAuthReady, setIsFirebaseAuthReady] = useState<boolean>(false);
@@ -38,9 +48,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
   const [customLessons, setCustomLessons] = useState<LessonSeed[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [viewAsStudent, setViewAsStudentState] = useState<boolean>(false);
+  const [studentPreviewSubscribed, setStudentPreviewSubscribed] = useState<boolean>(false);
+  const [checkoutBusy, setCheckoutBusy] = useState<boolean>(false);
 
   const navigate = useCallback((to: string) => {
-    if (to !== window.location.pathname) {
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (to !== current) {
       window.history.pushState({}, '', to);
     }
     setRoute(to);
@@ -48,7 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const onPop = () => setRoute(window.location.pathname || '/');
+    const onPop = () => setRoute(`${window.location.pathname}${window.location.search}` || '/');
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -132,24 +146,98 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isFirebaseAuthReady, firebaseUser, dashboard]);
 
-  const loginWithGoogle = useCallback(async () => {
-    const credential = await signInWithPopup(auth, googleProvider);
-    const idToken = await credential.user.getIdToken();
+  const profile = dashboard?.profile || null;
+  const isRealAdmin = profile?.role === 'admin';
 
-    const res = await apiRequest<{ token: string; profile: UserProfile }>('/api/auth/firebase-google', {
-      method: 'POST',
-      body: { idToken },
-      token: null,
-    });
+  const hasFullAccess = (() => {
+    if (!profile) return false;
+    if (isRealAdmin) {
+      return viewAsStudent ? studentPreviewSubscribed : true;
+    }
+    const subStatus = dashboard?.subscription?.status;
+    return subStatus === 'active' || subStatus === 'authorized';
+  })();
 
-    setStoredToken(res.token);
-    setToken(res.token);
-    await refreshDashboard();
-    navigate(res.profile.role === 'admin' ? '/admin' : '/dashboard');
-  }, [navigate, refreshDashboard]);
+  const setViewAsStudent = useCallback(
+    (value: boolean) => {
+      setViewAsStudentState(value);
+      if (value) {
+        setStudentPreviewSubscribed(false);
+        navigate('/dashboard');
+      } else {
+        navigate('/admin');
+      }
+    },
+    [navigate]
+  );
+
+  const startDirectCheckout = useCallback(
+    async (payerEmailOverride?: string) => {
+      const activeToken = getStoredToken();
+      if (!activeToken || !profile) {
+        navigate('/register?next=checkout');
+        return;
+      }
+
+      setCheckoutBusy(true);
+      try {
+        const res = await apiRequest<{ checkoutUrl: string }>('/api/subscriptions/checkout', {
+          method: 'POST',
+          token: activeToken,
+          body: {
+            payerEmail: (payerEmailOverride || profile.email || '').trim().toLowerCase(),
+          },
+        });
+        if (res.checkoutUrl && /^https?:\/\//i.test(res.checkoutUrl)) {
+          window.location.assign(res.checkoutUrl);
+          return;
+        }
+        navigate('/subscription');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Não foi possível abrir o checkout agora.';
+        navigate(`/subscription?checkoutError=${encodeURIComponent(msg)}`);
+      } finally {
+        setCheckoutBusy(false);
+      }
+    },
+    [navigate, profile]
+  );
+
+  const resolvePostAuthRoute = (userProfile: UserProfile, nextOverride?: string | null) => {
+    const queryNext = new URLSearchParams(window.location.search).get('next');
+    const targetNext = nextOverride ?? queryNext;
+    if (targetNext === 'checkout') {
+      return '/checkout';
+    }
+    if (userProfile.role === 'admin') {
+      return '/admin';
+    }
+    return '/dashboard';
+  };
+
+  const loginWithGoogle = useCallback(
+    async (nextOverride?: string | null) => {
+      const credential = await signInWithPopup(auth, googleProvider);
+      const idToken = await credential.user.getIdToken();
+
+      const res = await apiRequest<{ token: string; profile: UserProfile }>('/api/auth/firebase-google', {
+        method: 'POST',
+        body: { idToken },
+        token: null,
+      });
+
+      setStoredToken(res.token);
+      setToken(res.token);
+      setViewAsStudentState(false);
+      await refreshDashboard();
+      navigate(resolvePostAuthRoute(res.profile, nextOverride));
+      return res.profile;
+    },
+    [navigate, refreshDashboard]
+  );
 
   const login = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, nextOverride?: string | null) => {
       const res = await apiRequest<{ token: string; profile: UserProfile }>('/api/auth/login', {
         method: 'POST',
         body: { email, password },
@@ -157,14 +245,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       setStoredToken(res.token);
       setToken(res.token);
+      setViewAsStudentState(false);
       await refreshDashboard();
-      navigate(res.profile.role === 'admin' ? '/admin' : '/dashboard');
+      navigate(resolvePostAuthRoute(res.profile, nextOverride));
+      return res.profile;
     },
     [navigate, refreshDashboard]
   );
 
   const register = useCallback(
-    async (fullName: string, email: string, password: string) => {
+    async (fullName: string, email: string, password: string, nextOverride?: string | null) => {
       const res = await apiRequest<{ token: string; profile: UserProfile }>('/api/auth/register', {
         method: 'POST',
         body: { fullName, email, password },
@@ -172,8 +262,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       setStoredToken(res.token);
       setToken(res.token);
+      setViewAsStudentState(false);
       await refreshDashboard();
-      navigate('/dashboard');
+      navigate(resolvePostAuthRoute(res.profile, nextOverride));
+      return res.profile;
     },
     [navigate, refreshDashboard]
   );
@@ -183,6 +275,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStoredToken(null);
     setToken(null);
     setDashboard(null);
+    setViewAsStudentState(false);
+    setStudentPreviewSubscribed(false);
     setIsFirebaseSynced(false);
     navigate('/');
   }, [navigate]);
@@ -196,9 +290,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         firebaseUser,
         isFirebaseSynced,
         dashboard,
-        profile: dashboard?.profile || null,
+        profile,
         customLessons,
         loading,
+        isRealAdmin,
+        viewAsStudent,
+        studentPreviewSubscribed,
+        hasFullAccess,
+        checkoutBusy,
+        setViewAsStudent,
+        setStudentPreviewSubscribed,
+        startDirectCheckout,
         refreshDashboard,
         refreshCustomLessons,
         loginWithGoogle,

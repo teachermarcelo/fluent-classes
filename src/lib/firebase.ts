@@ -352,7 +352,7 @@ export async function syncCertificateToFirestore(
       courseName,
       cefrLevel: normalizeCefr(cert.cefrLevel),
       workloadHours: Math.round(clampNumber(cert.workloadHours ?? 60, 10, 500)),
-      examScore: Math.round(clampNumber(cert.examScore ?? 80, 80, 100)),
+      examScore: Math.round(clampNumber(cert.examScore ?? 60, 60, 100)),
       verificationCode: safeCode,
       createdAt: serverTimestamp(),
     });

@@ -244,6 +244,27 @@ db.exec(`
   );
 `);
 
+// Safe additive migrations for rich creator lessons (video, YouTube, audio, transcription, HTML, materials)
+const customLessonCols = (
+  db.prepare('PRAGMA table_info(custom_lessons)').all() as { name: string }[]
+).map((c) => c.name);
+const additiveCustomCols: [string, string][] = [
+  ['category', "TEXT NOT NULL DEFAULT 'main_journey'"],
+  ['video_url', "TEXT NOT NULL DEFAULT ''"],
+  ['youtube_url', "TEXT NOT NULL DEFAULT ''"],
+  ['audio_url', "TEXT NOT NULL DEFAULT ''"],
+  ['transcription', "TEXT NOT NULL DEFAULT ''"],
+  ['html_content', "TEXT NOT NULL DEFAULT ''"],
+  ['materials_json', "TEXT NOT NULL DEFAULT '[]'"],
+  ['objectives_json', "TEXT NOT NULL DEFAULT '[]'"],
+  ['is_free_preview', 'INTEGER NOT NULL DEFAULT 0'],
+];
+for (const [col, def] of additiveCustomCols) {
+  if (!customLessonCols.includes(col)) {
+    db.exec(`ALTER TABLE custom_lessons ADD COLUMN ${col} ${def}`);
+  }
+}
+
 // ============================================================================
 // CRYPTO & AUTH HELPERS
 // ============================================================================
@@ -293,7 +314,7 @@ function verifyToken(token: string): { userId: string; role: string } | null {
 function seedDefaults() {
   const now = new Date().toISOString();
   const settingsSeed: [string, unknown][] = [
-    ['min_exam_pass_score', 80],
+    ['min_exam_pass_score', 60],
     ['ai_daily_limit', 30],
     ['subscription_grace_days', 3],
     ['placement_unlocks_level', false],
@@ -305,9 +326,12 @@ function seedDefaults() {
   for (const [k, v] of settingsSeed) {
     insertSetting.run(k, JSON.stringify(v), now);
   }
-  // Migrate previous R$ 19,90 default to R$ 29,90 for existing installations
+  // Migrate previous defaults to updated business rules (R$ 29,90/mês and 60% certificate pass score)
   db.prepare(
     "UPDATE admin_settings SET value_json = '29.9', updated_at = ? WHERE key = 'membership_price_brl' AND value_json IN ('19.9', '19.90')"
+  ).run(now);
+  db.prepare(
+    "UPDATE admin_settings SET value_json = '60', updated_at = ? WHERE key = 'min_exam_pass_score' AND value_json = '80'"
   ).run(now);
   db.prepare(
     "UPDATE subscriptions SET price_brl = 29.90, updated_at = ? WHERE status IN ('none', 'pending') AND price_brl = 19.9"
@@ -318,7 +342,7 @@ function seedDefaults() {
     ['ach-5-lessons', 'FIVE_LESSONS', 'Ritmo Consistente', 'Completou 5 aulas estruturadas na plataforma.', 120],
     ['ach-placement', 'PLACEMENT_DONE', 'Mapa Diagnosticado', 'Realizou o Teste de Nivelamento CEFR.', 80],
     ['ach-vocab-10', 'VOCAB_10', 'Léxico em Expansão', 'Praticou 10 ou mais palavras no Vocabulary Lab (SRS).', 90],
-    ['ach-exam-pass', 'LEVEL_MASTER', 'Aprovação Acadêmica (80%+)', 'Aprovado em uma Avaliação Final de Nível CEFR.', 300],
+    ['ach-exam-pass', 'LEVEL_MASTER', 'Aprovação Acadêmica (60%+)', 'Aprovado em uma Avaliação Final de Nível CEFR.', 300],
     ['ach-certificate', 'CERTIFIED', 'Certificado Verificável', 'Emitiu seu certificado digital oficial da Fluent Immersion.', 250],
     ['ach-ai-study', 'AI_CURIOSITY', 'Mente Curiosa', 'Utilizou o Assistente de IA para aprofundar gramática ou escrita.', 60],
     ['ach-guardian', 'KIDS_GUARDIAN', 'Família Bilíngue', 'Configurou o ambiente seguro Kids English com consentimento LGPD.', 100],
@@ -330,14 +354,39 @@ function seedDefaults() {
     insertAch.run(...row);
   }
 
-  const adminEmail = 'admin@fluentimmersion.com.br';
-  const existingAdmin = db.prepare('SELECT id FROM users WHERE email = ?').get(adminEmail);
-  if (!existingAdmin) {
-    const adminId = crypto.randomUUID();
+  // Primary Creator (Admin) account — password hashed via scrypt, configurable via env or Admin > Segurança
+  const creatorEmail = BOOTSTRAP_ADMIN_EMAIL;
+  const initialAdminPass = process.env.ADMIN_INITIAL_PASSWORD || '123456';
+  const existingCreator = db.prepare('SELECT id FROM users WHERE email = ?').get(creatorEmail) as { id: string } | undefined;
+  if (!existingCreator) {
+    const creatorId = crypto.randomUUID();
     db.prepare(
       `INSERT INTO users (id, email, password_hash, full_name, role, status, current_level, unlocked_levels, xp_points, streak_days, created_at)
        VALUES (?, ?, ?, ?, 'admin', 'active', 'C2', '["A1","A2","B1","B2","C1","C2"]', 4200, 14, ?)`
-    ).run(adminId, adminEmail, hashSecret('Admin@Fluent2026'), 'Coordenação Acadêmica', now);
+    ).run(creatorId, creatorEmail, hashSecret(initialAdminPass), 'Teacher Marcelo (Criador)', now);
+    db.prepare(
+      `INSERT OR IGNORE INTO subscriptions (id, user_id, plan_name, price_brl, status, updated_at)
+       VALUES (?, ?, 'FLUENT IMMERSION MEMBERSHIP', 29.90, 'active', ?)`
+    ).run(crypto.randomUUID(), creatorId, now);
+  } else {
+    db.prepare(
+      `UPDATE users SET role = 'admin', unlocked_levels = '["A1","A2","B1","B2","C1","C2"]' WHERE id = ?`
+    ).run(existingCreator.id);
+  }
+
+  // Dedicated Student test account (gestorpaid@gmail.com)
+  const testStudentEmail = 'gestorpaid@gmail.com';
+  const existingStudent = db.prepare('SELECT id FROM users WHERE email = ?').get(testStudentEmail) as { id: string } | undefined;
+  if (!existingStudent) {
+    const stId = crypto.randomUUID();
+    db.prepare(
+      `INSERT INTO users (id, email, password_hash, full_name, role, status, current_level, unlocked_levels, xp_points, streak_days, created_at)
+       VALUES (?, ?, ?, ?, 'student', 'active', 'A1', '["A1"]', 50, 1, ?)`
+    ).run(stId, testStudentEmail, hashSecret(initialAdminPass), 'Gestor Aluno', now);
+    db.prepare(
+      `INSERT OR IGNORE INTO subscriptions (id, user_id, plan_name, price_brl, status, updated_at)
+       VALUES (?, ?, 'FLUENT IMMERSION MEMBERSHIP', 29.90, 'none', ?)`
+    ).run(crypto.randomUUID(), stId, now);
   }
 }
 
@@ -354,7 +403,7 @@ function getAdminSettingsObject() {
     }
   }
   return {
-    minExamPassScore: Number(map.min_exam_pass_score ?? 80),
+    minExamPassScore: Number(map.min_exam_pass_score ?? 60),
     aiDailyLimit: Number(map.ai_daily_limit ?? 30),
     subscriptionGraceDays: Number(map.subscription_grace_days ?? 3),
     placementUnlocksLevel: Boolean(map.placement_unlocks_level ?? false),
@@ -699,33 +748,66 @@ async function startServer() {
     res.json({ profile: mapProfile(updated) });
   });
 
+  function mapCustomLessonRow(r: Record<string, unknown>) {
+    let focusVocab: unknown[] = [];
+    let materials: unknown[] = [];
+    let customObjectives: string[] = [];
+    try {
+      focusVocab = JSON.parse(String(r.focus_vocab_json || '[]'));
+    } catch {
+      focusVocab = [];
+    }
+    try {
+      materials = JSON.parse(String(r.materials_json || '[]'));
+    } catch {
+      materials = [];
+    }
+    try {
+      customObjectives = JSON.parse(String(r.objectives_json || '[]'));
+    } catch {
+      customObjectives = [];
+    }
+
+    return {
+      id: r.id,
+      courseId: r.course_id,
+      category: r.category || 'main_journey',
+      levelId: r.level_id,
+      moduleId: `${r.level_id}-m${r.module_number || 1}`,
+      moduleNumber: Number(r.module_number || 1),
+      lessonNumber: Number(r.lesson_number || 61),
+      title: r.title,
+      cefr: r.cefr,
+      theme: r.theme,
+      grammarTopic: r.grammar_topic,
+      grammarFormula: r.grammar_formula,
+      grammarNotePt: r.grammar_note_pt,
+      readingHeadline: r.reading_headline,
+      readingText: r.reading_text,
+      readingPt: r.reading_pt,
+      listeningDialogue: r.listening_dialogue,
+      writingPromptPt: r.writing_prompt_pt,
+      focusVocab,
+      videoUrl: String(r.video_url || ''),
+      youtubeUrl: String(r.youtube_url || ''),
+      audioUrl: String(r.audio_url || ''),
+      transcription: String(r.transcription || ''),
+      htmlContent: String(r.html_content || ''),
+      materials,
+      customObjectives,
+      isFreePreview: Boolean(r.is_free_preview),
+      isPublished: Boolean(r.is_published),
+      updatedAt: r.updated_at,
+    };
+  }
+
   // ---------------- PUBLIC CUSTOM LESSONS & CERTIFICATE VERIFIER ----------------
   app.get('/api/custom-lessons', (_req, res) => {
     const rows = db
-      .prepare('SELECT * FROM custom_lessons WHERE is_published = 1 ORDER BY updated_at DESC')
+      .prepare('SELECT * FROM custom_lessons WHERE is_published = 1 ORDER BY lesson_number ASC, updated_at DESC')
       .all() as Record<string, unknown>[];
     res.json({
-      lessons: rows.map((r) => ({
-        id: r.id,
-        courseId: r.course_id,
-        levelId: r.level_id,
-        moduleNumber: r.module_number,
-        lessonNumber: r.lesson_number,
-        title: r.title,
-        cefr: r.cefr,
-        theme: r.theme,
-        grammarTopic: r.grammar_topic,
-        grammarFormula: r.grammar_formula,
-        grammarNotePt: r.grammar_note_pt,
-        readingHeadline: r.reading_headline,
-        readingText: r.reading_text,
-        readingPt: r.reading_pt,
-        listeningDialogue: r.listening_dialogue,
-        writingPromptPt: r.writing_prompt_pt,
-        focusVocab: JSON.parse(String(r.focus_vocab_json || '[]')),
-        isPublished: Boolean(r.is_published),
-        updatedAt: r.updated_at,
-      })),
+      lessons: rows.map(mapCustomLessonRow),
     });
   });
 
@@ -2044,41 +2126,23 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     res.json({ ok: true });
   });
 
-  app.get('/api/admin/custom-lessons', requireAdmin, (_req, res) => {
-    const rows = db.prepare('SELECT * FROM custom_lessons ORDER BY updated_at DESC').all() as Record<string, unknown>[];
-    res.json({
-      lessons: rows.map((r) => ({
-        id: r.id,
-        courseId: r.course_id,
-        levelId: r.level_id,
-        moduleNumber: r.module_number,
-        lessonNumber: r.lesson_number,
-        title: r.title,
-        cefr: r.cefr,
-        theme: r.theme,
-        grammarTopic: r.grammar_topic,
-        grammarFormula: r.grammar_formula,
-        grammarNotePt: r.grammar_note_pt,
-        readingHeadline: r.reading_headline,
-        readingText: r.reading_text,
-        readingPt: r.reading_pt,
-        listeningDialogue: r.listening_dialogue,
-        writingPromptPt: r.writing_prompt_pt,
-        focusVocab: JSON.parse(String(r.focus_vocab_json || '[]')),
-        isPublished: Boolean(r.is_published),
-        updatedAt: r.updated_at,
-      })),
-    });
-  });
-
-  app.post('/api/admin/custom-lessons', requireAdmin, (req, res) => {
-    const body = req.body as Record<string, unknown>;
-    if (!body.title || !body.grammarTopic) {
-      res.status(400).json({ error: 'Título e tópico gramatical são obrigatórios.' });
-      return;
+  function sanitizeOptionalHttpUrl(raw: unknown): string {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return trimmed.slice(0, 1000);
+      }
+    } catch {
+      return '';
     }
+    return '';
+  }
+
+  function insertCustomLessonRecord(body: Record<string, unknown>, now: string): string {
     const id = `custom-${crypto.randomBytes(4).toString('hex')}`;
-    const now = new Date().toISOString();
     const defaultVocab = [
       ['fluency', 'fluência', '/ˈfluː.ən.si/', 'noun', 'Daily reading strengthens natural fluency.'],
       ['clarity', 'clareza', '/ˈklær.ə.ti/', 'noun', 'Aim for clarity in every conversation.'],
@@ -2086,31 +2150,163 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       ['practice', 'prática', '/ˈpræk.tɪs/', 'noun', 'Consistent practice builds lasting skill.'],
       ['progress', 'progresso', '/ˈprɒɡ.res/', 'noun', 'Track weekly progress on your dashboard.'],
     ];
+
+    const category = ['main_journey', 'business', 'biblical', 'kids'].includes(String(body.category || ''))
+      ? String(body.category)
+      : String(body.courseId || '') === 'business-english'
+        ? 'business'
+        : String(body.courseId || '') === 'biblical-english'
+          ? 'biblical'
+          : String(body.courseId || '') === 'kids-english'
+            ? 'kids'
+            : 'main_journey';
+
+    const courseId =
+      typeof body.courseId === 'string' && body.courseId.trim()
+        ? body.courseId.trim()
+        : category === 'business'
+          ? 'business-english'
+          : category === 'biblical'
+            ? 'biblical-english'
+            : category === 'kids'
+              ? 'kids-english'
+              : 'english-master-journey';
+
+    const rawCefr = String(body.cefr || (category === 'kids' ? 'KIDS' : category === 'main_journey' ? 'A1' : 'SPEC')).toUpperCase();
+    const cefr = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'SPEC', 'KIDS'].includes(rawCefr) ? rawCefr : 'A1';
+    const levelId =
+      typeof body.levelId === 'string' && body.levelId.trim()
+        ? body.levelId.trim()
+        : category === 'business'
+          ? 'level-business'
+          : category === 'biblical'
+            ? 'level-biblical'
+            : category === 'kids'
+              ? 'level-kids'
+              : `level-${cefr.toLowerCase()}`;
+
+    const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
+    const title = (rawTitle || `Aula ${Number(body.lessonNumber || 1)} (${cefr})`).slice(0, 160);
+    const grammarTopic = (typeof body.grammarTopic === 'string' && body.grammarTopic.trim()
+      ? body.grammarTopic.trim()
+      : 'Applied Communication & Structure'
+    ).slice(0, 160);
+    const transcription = typeof body.transcription === 'string' ? body.transcription.trim().slice(0, 20000) : '';
+    const htmlContent = typeof body.htmlContent === 'string' ? body.htmlContent.slice(0, 80000) : '';
+    const videoUrl = sanitizeOptionalHttpUrl(body.videoUrl);
+    const youtubeUrl = sanitizeOptionalHttpUrl(body.youtubeUrl);
+    const audioUrl = sanitizeOptionalHttpUrl(body.audioUrl);
+    const materials = Array.isArray(body.materials)
+      ? body.materials
+          .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === 'object'))
+          .map((m) => ({
+            label: String(m.label || 'Material').slice(0, 120),
+            url: sanitizeOptionalHttpUrl(m.url),
+            type: m.type === 'pdf' || m.type === 'audio' ? m.type : 'link',
+          }))
+          .filter((m) => m.url)
+      : [];
+    const customObjectives = Array.isArray(body.customObjectives)
+      ? body.customObjectives.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 8)
+      : [];
+
     db.prepare(
-      `INSERT INTO custom_lessons (id, course_id, level_id, module_number, lesson_number, title, cefr, theme, grammar_topic, grammar_formula, grammar_note_pt, reading_headline, reading_text, reading_pt, listening_dialogue, writing_prompt_pt, focus_vocab_json, is_published, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO custom_lessons (
+        id, course_id, category, level_id, module_number, lesson_number, title, cefr, theme,
+        grammar_topic, grammar_formula, grammar_note_pt, reading_headline, reading_text, reading_pt,
+        listening_dialogue, writing_prompt_pt, focus_vocab_json,
+        video_url, youtube_url, audio_url, transcription, html_content, materials_json, objectives_json,
+        is_free_preview, is_published, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
-      String(body.courseId || 'english-master-journey'),
-      String(body.levelId || 'level-a1'),
-      Number(body.moduleNumber || 1),
-      Number(body.lessonNumber || 61),
-      String(body.title),
-      String(body.cefr || 'A1'),
-      String(body.theme || 'Aula Personalizada'),
-      String(body.grammarTopic),
-      String(body.grammarFormula || 'Subject + Verb + Complement'),
-      String(body.grammarNotePt || 'Observe o padrão gramatical nos exemplos desta aula.'),
-      String(body.readingHeadline || body.title),
-      String(body.readingText || `Welcome to "${body.title}". Practice applying ${body.grammarTopic} in daily English.`),
-      String(body.readingPt || `Bem-vindo à aula "${body.title}". Pratique aplicando ${body.grammarTopic} no inglês cotidiano.`),
-      String(body.listeningDialogue || `Teacher: Today our focus is ${body.title}. Listen and repeat aloud.`),
-      String(body.writingPromptPt || `Escreva um parágrafo em inglês aplicando ${body.grammarTopic}.`),
+      courseId,
+      category,
+      levelId,
+      Math.max(1, Number(body.moduleNumber || 1)),
+      Math.max(1, Number(body.lessonNumber || 61)),
+      title,
+      cefr,
+      String(body.theme || 'Aula do Criador').slice(0, 160),
+      grammarTopic,
+      String(body.grammarFormula || 'Subject + Verb + Complement').slice(0, 240),
+      String(body.grammarNotePt || 'Observe o padrão gramatical nos exemplos e na explicação desta aula.').slice(0, 4000),
+      String(body.readingHeadline || title).slice(0, 180),
+      String(body.readingText || `Welcome to "${title}". Practice applying ${grammarTopic} in natural English.`).slice(0, 15000),
+      String(body.readingPt || `Bem-vindo à aula "${title}". Pratique aplicando ${grammarTopic} no inglês cotidiano.`).slice(0, 15000),
+      String(body.listeningDialogue || transcription || `Teacher: Today our focus is ${title}. Listen and repeat aloud.`).slice(0, 15000),
+      String(body.writingPromptPt || `Escreva um parágrafo em inglês sobre "${title}".`).slice(0, 2000),
       JSON.stringify(Array.isArray(body.focusVocab) && body.focusVocab.length ? body.focusVocab : defaultVocab),
+      videoUrl,
+      youtubeUrl,
+      audioUrl,
+      transcription,
+      htmlContent,
+      JSON.stringify(materials),
+      JSON.stringify(customObjectives),
+      body.isFreePreview ? 1 : 0,
       body.isPublished === false ? 0 : 1,
       now
     );
-    res.status(201).json({ id, ok: true });
+
+    return id;
+  }
+
+  app.get('/api/admin/custom-lessons', requireAdmin, (_req, res) => {
+    const rows = db.prepare('SELECT * FROM custom_lessons ORDER BY updated_at DESC').all() as Record<string, unknown>[];
+    res.json({
+      lessons: rows.map(mapCustomLessonRow),
+    });
+  });
+
+  app.post('/api/admin/custom-lessons', requireAdmin, (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const hasAnyContent = Boolean(
+      (typeof body.title === 'string' && body.title.trim()) ||
+        (typeof body.youtubeUrl === 'string' && body.youtubeUrl.trim()) ||
+        (typeof body.videoUrl === 'string' && body.videoUrl.trim()) ||
+        (typeof body.audioUrl === 'string' && body.audioUrl.trim()) ||
+        (typeof body.htmlContent === 'string' && body.htmlContent.trim()) ||
+        (typeof body.readingText === 'string' && body.readingText.trim()) ||
+        (typeof body.transcription === 'string' && body.transcription.trim()) ||
+        (typeof body.grammarTopic === 'string' && body.grammarTopic.trim())
+    );
+    if (!hasAnyContent) {
+      res.status(400).json({ error: 'Preencha ao menos um campo (título, link, texto ou HTML) para criar a aula.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const id = insertCustomLessonRecord(body, now);
+    const createdRow = db.prepare('SELECT * FROM custom_lessons WHERE id = ?').get(id) as Record<string, unknown>;
+    res.status(201).json({ id, ok: true, lesson: mapCustomLessonRow(createdRow) });
+  });
+
+  // Guaranteed atomic bulk creation (supports unlimited topics, YouTube links, audio/video links, full lessons, or HTML blocks)
+  app.post('/api/admin/custom-lessons/bulk', requireAdmin, (req, res) => {
+    const { lessons } = (req.body || {}) as { lessons?: Record<string, unknown>[] };
+    if (!Array.isArray(lessons) || lessons.length === 0) {
+      res.status(400).json({ error: 'Nenhuma aula válida encontrada para criação em massa.' });
+      return;
+    }
+    if (lessons.length > 500) {
+      res.status(400).json({ error: 'Por segurança, envie até 500 aulas por lote (você pode enviar quantos lotes quiser).' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const runBatch = db.transaction((items: Record<string, unknown>[]) => {
+      const createdIds: string[] = [];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const id = insertCustomLessonRecord(item, now);
+        createdIds.push(id);
+      }
+      return createdIds;
+    });
+
+    const ids = runBatch(lessons);
+    res.status(201).json({ ok: true, count: ids.length, ids });
   });
 
   app.put('/api/admin/custom-lessons/:id', requireAdmin, (req, res) => {
@@ -2120,14 +2316,22 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       res.status(404).json({ error: 'Aula personalizada não encontrada.' });
       return;
     }
-    const b = req.body as Record<string, unknown>;
+    const b = (req.body || {}) as Record<string, unknown>;
     db.prepare(
       `UPDATE custom_lessons
-       SET title = ?, cefr = ?, theme = ?, grammar_topic = ?, grammar_formula = ?, grammar_note_pt = ?,
-           reading_text = ?, reading_pt = ?, listening_dialogue = ?, writing_prompt_pt = ?, is_published = ?, updated_at = ?
+       SET title = ?, course_id = ?, category = ?, level_id = ?, module_number = ?, lesson_number = ?,
+           cefr = ?, theme = ?, grammar_topic = ?, grammar_formula = ?, grammar_note_pt = ?,
+           reading_text = ?, reading_pt = ?, listening_dialogue = ?, writing_prompt_pt = ?,
+           video_url = ?, youtube_url = ?, audio_url = ?, transcription = ?, html_content = ?,
+           materials_json = ?, objectives_json = ?, is_free_preview = ?, is_published = ?, updated_at = ?
        WHERE id = ?`
     ).run(
       String(b.title ?? existing.title),
+      String(b.courseId ?? existing.course_id),
+      String(b.category ?? existing.category),
+      String(b.levelId ?? existing.level_id),
+      Number(b.moduleNumber ?? existing.module_number),
+      Number(b.lessonNumber ?? existing.lesson_number),
       String(b.cefr ?? existing.cefr),
       String(b.theme ?? existing.theme),
       String(b.grammarTopic ?? existing.grammar_topic),
@@ -2137,6 +2341,14 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       String(b.readingPt ?? existing.reading_pt),
       String(b.listeningDialogue ?? existing.listening_dialogue),
       String(b.writingPromptPt ?? existing.writing_prompt_pt),
+      b.videoUrl !== undefined ? sanitizeOptionalHttpUrl(b.videoUrl) : String(existing.video_url || ''),
+      b.youtubeUrl !== undefined ? sanitizeOptionalHttpUrl(b.youtubeUrl) : String(existing.youtube_url || ''),
+      b.audioUrl !== undefined ? sanitizeOptionalHttpUrl(b.audioUrl) : String(existing.audio_url || ''),
+      b.transcription !== undefined ? String(b.transcription || '') : String(existing.transcription || ''),
+      b.htmlContent !== undefined ? String(b.htmlContent || '') : String(existing.html_content || ''),
+      b.materials !== undefined ? JSON.stringify(Array.isArray(b.materials) ? b.materials : []) : String(existing.materials_json || '[]'),
+      b.customObjectives !== undefined ? JSON.stringify(Array.isArray(b.customObjectives) ? b.customObjectives : []) : String(existing.objectives_json || '[]'),
+      b.isFreePreview !== undefined ? (b.isFreePreview ? 1 : 0) : existing.is_free_preview,
       b.isPublished !== undefined ? (b.isPublished ? 1 : 0) : existing.is_published,
       new Date().toISOString(),
       id
@@ -2147,6 +2359,27 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
   app.delete('/api/admin/custom-lessons/:id', requireAdmin, (req, res) => {
     db.prepare('DELETE FROM custom_lessons WHERE id = ?').run(req.params.id);
     res.json({ ok: true });
+  });
+
+  // Creator password change endpoint (verifies current scrypt hash before updating)
+  app.post('/api/admin/change-password', requireAdmin, (req: AuthedRequest, res) => {
+    const { currentPassword, newPassword } = (req.body || {}) as {
+      currentPassword?: string;
+      newPassword?: string;
+    };
+    if (!currentPassword || !newPassword || newPassword.length < 6) {
+      res.status(400).json({ error: 'Informe a senha atual e uma nova senha com no mínimo 6 caracteres.' });
+      return;
+    }
+    const row = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.authUser!.id) as
+      | { id: string; password_hash: string }
+      | undefined;
+    if (!row || !verifySecret(currentPassword, row.password_hash)) {
+      res.status(401).json({ error: 'A senha atual informada está incorreta.' });
+      return;
+    }
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashSecret(newPassword), row.id);
+    res.json({ ok: true, message: 'Senha do administrador atualizada com segurança!' });
   });
 
   app.get('/api/admin/payments', requireAdmin, (_req, res) => {
@@ -2249,6 +2482,74 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Erro ao criar plano no Mercado Pago.' });
+    }
+  });
+
+  app.post('/api/admin/mercadopago/test-checkout', requireAdmin, async (req: AuthedRequest, res) => {
+    const cfg = getMercadoPagoConfig();
+    const settings = getAdminSettingsObject();
+    if (!cfg.tokenReady) {
+      res.status(503).json({
+        ok: false,
+        error: 'MERCADOPAGO_ACCESS_TOKEN ainda não está configurado nos Segredos do servidor (Settings → Secrets).',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as { payerEmail?: string };
+    const testEmail = (body.payerEmail || 'gestorpaid@gmail.com').trim().toLowerCase();
+
+    try {
+      const mpRes = await fetch('https://api.mercadopago.com/preapproval', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cfg.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          reason: 'FLUENT IMMERSION MEMBERSHIP — Teste de Checkout Mensal (R$ 29,90/mês)',
+          external_reference: `admin-test-${req.authUser!.id}`,
+          payer_email: testEmail,
+          auto_recurring: {
+            frequency: 1,
+            frequency_type: 'months',
+            transaction_amount: Number(settings.membershipPriceBrl.toFixed(2)),
+            currency_id: 'BRL',
+          },
+          back_url: cfg.backUrl,
+          status: 'pending',
+        }),
+      });
+
+      const mpData = (await mpRes.json()) as {
+        id?: string;
+        init_point?: string;
+        sandbox_init_point?: string;
+        message?: string;
+        cause?: { description?: string }[];
+      };
+
+      const checkoutUrl = cfg.env === 'sandbox' ? mpData.sandbox_init_point || mpData.init_point : mpData.init_point;
+      if (!mpRes.ok || !checkoutUrl || !mpData.id) {
+        const detail = mpData.cause?.[0]?.description || mpData.message;
+        res.status(502).json({
+          ok: false,
+          error:
+            detail ||
+            'O Mercado Pago recusou a criação do checkout de teste. Verifique se o Access Token e o e-mail de pagador pertencem ao mesmo ambiente (Produção ou Sandbox).',
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        env: cfg.env,
+        preapprovalId: mpData.id,
+        checkoutUrl,
+        priceBrl: settings.membershipPriceBrl,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Erro ao testar checkout.' });
     }
   });
 

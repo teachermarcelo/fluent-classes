@@ -45,9 +45,26 @@ function normalizeCEFRLevel(raw: CourseLevel, cefr: CEFRLevel): CourseLevel {
     cefr,
     totalLessons: 60,
     workloadHours: 60,
-    minPassScore: 80,
+    minPassScore: 60,
     modules: trimmedModules,
   };
+}
+
+export const FREE_TRIAL_A1_LESSON_IDS = new Set([
+  'level-a1-l1',
+  'level-a1-l2',
+  'level-a1-l3',
+]);
+
+export function isLessonFreeTrial(lesson: {
+  id: string;
+  cefr?: string;
+  lessonNumber?: number;
+  isFreePreview?: boolean;
+}): boolean {
+  if (FREE_TRIAL_A1_LESSON_IDS.has(lesson.id)) return true;
+  if (lesson.isFreePreview) return true;
+  return lesson.cefr === 'A1' && typeof lesson.lessonNumber === 'number' && lesson.lessonNumber <= 3 && !lesson.id.startsWith('custom-');
 }
 
 export const NORMALIZED_CEFR_LEVELS: CourseLevel[] = [
@@ -209,6 +226,14 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
           writingPromptPt:
             customOverride.writingPromptPt || `Escreva um pequeno parágrafo em inglês sobre "${customOverride.title}".`,
           isFreePreview: Boolean(customOverride.isFreePreview),
+          category: customOverride.category,
+          videoUrl: customOverride.videoUrl,
+          youtubeUrl: customOverride.youtubeUrl,
+          audioUrl: customOverride.audioUrl,
+          transcription: customOverride.transcription,
+          htmlContent: customOverride.htmlContent,
+          materials: customOverride.materials,
+          customObjectives: customOverride.customObjectives,
         }
       : null;
 
@@ -345,6 +370,7 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
   return {
     id: seed.id,
     courseId: seed.courseId,
+    category: seed.category,
     levelId: seed.levelId,
     moduleId: seed.moduleId,
     moduleNumber: seed.moduleNumber,
@@ -353,14 +379,17 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
     cefr: seed.cefr,
     theme: seed.theme,
     estimatedMinutes: seed.cefr === 'KIDS' ? 15 : 25,
-    isFreePreview: Boolean(seed.isFreePreview),
+    isFreePreview: isLessonFreeTrial(seed),
     introductionPt: `Bem-vindo à Aula ${seed.lessonNumber} (${seed.cefr}): "${seed.title}". Inserida no tema "${seed.theme}", esta lição integra vocabulário contextualizado, compreensão auditiva, leitura guiada, gramática aplicada (${seed.grammarTopic}), prática oral e produção escrita progressiva.`,
-    objectivesPt: [
-      `Dominar ${vocabulary.length} termos essenciais de "${seed.title}" com pronúncia IPA e uso real.`,
-      `Aplicar a estrutura "${seed.grammarTopic}" (${seed.grammarFormula}) em frases afirmativas, negativas e interrogativas.`,
-      `Compreender textos e diálogos autênticos de nível ${seed.cefr} sem depender de tradução literal.`,
-      `Produzir frases faladas (gravação própria) e um texto escrito estruturado sobre o tema.`,
-    ],
+    objectivesPt:
+      seed.customObjectives && seed.customObjectives.length > 0
+        ? seed.customObjectives
+        : [
+            `Dominar ${vocabulary.length} termos essenciais de "${seed.title}" com pronúncia IPA e uso real.`,
+            `Aplicar a estrutura "${seed.grammarTopic}" (${seed.grammarFormula}) em frases afirmativas, negativas e interrogativas.`,
+            `Compreender textos e diálogos autênticos de nível ${seed.cefr} sem depender de tradução literal.`,
+            `Produzir frases faladas (gravação própria) e um texto escrito estruturado sobre o tema.`,
+          ],
     warmUp: {
       questionPt: `Antes de mergulhar na aula, conecte seu conhecimento prévio: o que significa "${v0.word}" na frase abaixo?`,
       promptEn: v0.exampleEn,
@@ -485,6 +514,12 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       `Próximo passo recomendado: revise seus flashcards no sistema de repetição espaçada (SRS) em 24 horas.`,
     ],
     kidsSongLyric: seed.kidsSongLyric,
+    videoUrl: seed.videoUrl,
+    youtubeUrl: seed.youtubeUrl,
+    audioUrl: seed.audioUrl,
+    transcription: seed.transcription || seed.listeningDialogue,
+    htmlContent: seed.htmlContent,
+    materials: seed.materials,
   };
 }
 

@@ -3,6 +3,7 @@ import {
   Award,
   CheckCircle2,
   ClipboardCheck,
+  Download,
   GraduationCap,
   Play,
   RotateCcw,
@@ -14,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { PLACEMENT_TEST, getLevelFinalExam, type ExamDefinition } from '../data/curriculum/exams';
 import { apiRequest } from '../lib/api';
 import type { CEFRLevel, QuizQuestion } from '../types/lms';
+import { downloadCertificatePdf } from '../utils/certificatePdf';
 import { speakEnglish } from '../utils/speech';
 
 const CEFR_LEVELS: CEFRLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -31,7 +33,7 @@ export function AssessmentsPage() {
   const [orderTokensMap, setOrderTokensMap] = useState<Record<string, string[]>>({});
   const [matchStateMap, setMatchStateMap] = useState<Record<string, Record<string, string>>>({});
 
-  const passScore = dashboard?.adminSettings.minExamPassScore || 80;
+  const passScore = dashboard?.adminSettings.minExamPassScore || 60;
 
   const startExam = (exam: ExamDefinition) => {
     setActiveExam(exam);
@@ -241,14 +243,24 @@ export function AssessmentsPage() {
 
               <div className="flex flex-wrap gap-2.5">
                 {result.certificate && (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/certificates')}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Award className="w-4 h-4" />
-                    Ver Certificado ({result.certificate.verificationCode})
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => downloadCertificatePdf(result.certificate)}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:brightness-105 text-[#140D33] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-lg shadow-amber-500/25"
+                    >
+                      <Download className="w-4 h-4" />
+                      Baixar Certificado em PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/certificates')}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Award className="w-4 h-4" />
+                      Ver Certificado ({result.certificate.verificationCode})
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"

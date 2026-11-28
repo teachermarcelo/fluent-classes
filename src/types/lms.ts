@@ -157,9 +157,16 @@ export interface QuizQuestion {
   topicTag: string;
 }
 
+export interface LessonMaterialItem {
+  label: string;
+  url: string;
+  type?: 'pdf' | 'audio' | 'link';
+}
+
 export interface LessonSeed {
   id: string;
   courseId: string;
+  category?: CourseCategory;
   levelId: string;
   moduleId: string;
   moduleNumber: number;
@@ -177,13 +184,23 @@ export interface LessonSeed {
   grammarNotePt: string;
   writingPromptPt: string;
   isFreePreview?: boolean;
+  isPublished?: boolean;
   kidsColor?: string;
   kidsSongLyric?: string;
+  videoUrl?: string;
+  youtubeUrl?: string;
+  audioUrl?: string;
+  transcription?: string;
+  htmlContent?: string;
+  materials?: LessonMaterialItem[];
+  customObjectives?: string[];
+  updatedAt?: string;
 }
 
 export interface FullLesson {
   id: string;
   courseId: string;
+  category?: CourseCategory;
   levelId: string;
   moduleId: string;
   moduleNumber: number;
@@ -212,6 +229,12 @@ export interface FullLesson {
   quiz: QuizQuestion[];
   summaryPt: string[];
   kidsSongLyric?: string;
+  videoUrl?: string;
+  youtubeUrl?: string;
+  audioUrl?: string;
+  transcription?: string;
+  htmlContent?: string;
+  materials?: LessonMaterialItem[];
 }
 
 export interface CourseModule {

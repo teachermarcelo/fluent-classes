@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckCircle2, GraduationCap, Printer, Search, ShieldCheck, XCircle } from 'lucide-react';
+import { Award, CheckCircle2, Download, GraduationCap, Printer, Search, ShieldCheck, XCircle } from 'lucide-react';
 import { AppLayout, BrandLogo } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import type { CertificateRecord } from '../types/lms';
+import { downloadCertificatePdf } from '../utils/certificatePdf';
 
 function CertificateSheet({ cert }: { cert: CertificateRecord }) {
   return (
@@ -156,48 +157,59 @@ export function CertificatesPage({ publicMode = false, initialCode = '' }: { pub
 
   const certs = dashboard?.certificates || [];
 
+  const passScore = dashboard?.adminSettings.minExamPassScore || 60;
+
   return (
     <AppLayout
       title="Meus Certificados"
-      subtitle="Certificados digitais emitidos automaticamente após aprovação de 80%+ no Exame Final de cada nível CEFR"
+      subtitle={`Certificados em PDF emitidos automaticamente ao atingir nota mínima de ${passScore}% no Exame Final de cada nível CEFR`}
     >
       <div className="space-y-6">
         {selectedCert && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between no-print">
+            <div className="flex flex-wrap items-center justify-between gap-2 no-print">
               <button
                 type="button"
                 onClick={() => setSelectedCert(null)}
-                className="text-sm text-slate-400 hover:text-white cursor-pointer"
+                className="text-sm text-indigo-300 hover:text-white cursor-pointer"
               >
                 Fechar visualização
               </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                Imprimir / Salvar em PDF
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadCertificatePdf(selectedCert)}
+                  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:brightness-105 text-[#140D33] text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  Baixar PDF Oficial
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  Imprimir
+                </button>
+              </div>
             </div>
             <CertificateSheet cert={selectedCert} />
           </div>
         )}
 
-        <div className="rounded-3xl bg-[#0D1429] border border-slate-800 p-6 no-print">
+        <div className="rounded-3xl bg-[#131645] border border-indigo-400/25 p-6 no-print">
           <h2 className="font-display font-bold text-lg text-white flex items-center gap-2 mb-4">
             <Award className="w-5 h-5 text-amber-400" />
             Certificados Conquistados ({certs.length})
           </h2>
 
           {certs.length === 0 ? (
-            <div className="rounded-2xl bg-[#070B19] border border-slate-800 p-8 text-center space-y-3">
-              <ShieldCheck className="w-10 h-10 text-slate-600 mx-auto" />
-              <p className="text-sm text-slate-400">
-                Você ainda não emitiu certificados. Conclua um Exame Final de Nível (40 questões) com nota igual ou
-                superior a {dashboard?.adminSettings.minExamPassScore || 80}% para gerar seu certificado digital
-                verificável.
+            <div className="rounded-2xl bg-[#0D1036] border border-indigo-400/20 p-8 text-center space-y-3">
+              <ShieldCheck className="w-10 h-10 text-indigo-400/60 mx-auto" />
+              <p className="text-sm text-indigo-200/85">
+                Você ainda não emitiu certificados. Conclua o Exame Final de qualquer nível (40 questões) com nota igual
+                ou superior a <strong>{passScore}%</strong> para gerar e baixar seu certificado em PDF na hora.
               </p>
               <button
                 type="button"
@@ -212,25 +224,35 @@ export function CertificatesPage({ publicMode = false, initialCode = '' }: { pub
               {certs.map((c) => (
                 <div
                   key={c.id}
-                  className="rounded-2xl bg-[#070B19] border border-violet-500/30 p-5 flex flex-col justify-between gap-4"
+                  className="rounded-2xl bg-[#0D1036] border border-violet-400/35 p-5 flex flex-col justify-between gap-4"
                 >
                   <div>
-                    <div className="font-mono text-xs text-cyan-400">
+                    <div className="font-mono text-xs text-cyan-300">
                       NÍVEL {c.cefrLevel} • {c.verificationCode}
                     </div>
                     <h3 className="font-display font-bold text-lg text-white mt-1">{c.courseName}</h3>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-indigo-300 mt-1">
                       Nota: {c.examScore}% • Carga horária: {c.workloadHours}h • Emitido em{' '}
                       {new Date(c.issuedAt).toLocaleDateString('pt-BR')}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCert(c)}
-                    className="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Visualizar & Baixar PDF
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => downloadCertificatePdf(c)}
+                      className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:brightness-105 text-[#140D33] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Baixar PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCert(c)}
+                      className="py-2.5 px-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Visualizar
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -25,7 +25,13 @@ interface MpConfigStatus {
   billingCycle: string;
 }
 
-export function SubscriptionPage({ returnState }: { returnState?: 'success' | 'pending' }) {
+export function SubscriptionPage({
+  returnState,
+  autoCheckout = false,
+}: {
+  returnState?: 'success' | 'pending';
+  autoCheckout?: boolean;
+}) {
   const { dashboard, profile, refreshDashboard } = useAuth();
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
   const [mpStatus, setMpStatus] = useState<MpConfigStatus | null>(null);
@@ -33,7 +39,11 @@ export function SubscriptionPage({ returnState }: { returnState?: 'success' | 'p
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [autoTriggered, setAutoTriggered] = useState(false);
+  const [error, setError] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('checkoutError');
+  });
   const [notice, setNotice] = useState<string | null>(null);
 
   const sub = dashboard?.subscription;
@@ -108,6 +118,14 @@ export function SubscriptionPage({ returnState }: { returnState?: 'success' | 'p
       setBusy(false);
     }
   };
+
+  // Auto-launch Mercado Pago checkout when arriving via /checkout
+  useEffect(() => {
+    if (autoCheckout && !autoTriggered && !isSubscribed && profile?.email) {
+      setAutoTriggered(true);
+      void handleCheckout();
+    }
+  }, [autoCheckout, autoTriggered, isSubscribed, profile?.email]);
 
   const handleSyncStatus = async (silent = false) => {
     setSyncing(true);

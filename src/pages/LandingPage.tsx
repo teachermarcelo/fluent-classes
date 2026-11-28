@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import {
   ArrowRight,
   Award,
@@ -6,151 +6,159 @@ import {
   Briefcase,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Compass,
-  Crown,
+  FileText,
+  Gamepad2,
   Headphones,
+  Infinity as InfinityIcon,
   Layers,
+  Laptop,
   Mic,
+  Monitor,
   PenTool,
   Play,
   ShieldCheck,
+  Smartphone,
   Smile,
   Sparkles,
-  Target,
-  TrendingUp,
-  Volume2,
-  X,
+  Star,
+  Trophy,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/Layout';
-import {
-  LessonThumbnailArt,
-  LevelSpotlightArtwork,
-  LondonHeroArtwork,
-  SignalBarsIcon,
-} from '../components/VisualArtwork';
-import { NORMALIZED_CEFR_LEVELS } from '../data/curriculum/lessonEngine';
-import { speakEnglish } from '../utils/speech';
+import heroStudentImg from '../assets/images/hero_student_london_1795868426333.jpg';
+import lessonTeacherImg from '../assets/images/lesson_teacher_preview_1795868426968.jpg';
 
-const CEFR_SHOWCASE_STYLES: Record<
-  string,
-  { shortName: string; rank: number; bg: string; border: string; glow: string; accent: string }
-> = {
-  A1: {
-    shortName: 'Beginner',
-    rank: 1,
-    bg: 'from-emerald-600/90 to-green-700/85',
-    border: 'border-emerald-400/75',
-    glow: 'ring-2 ring-emerald-300/80 shadow-lg shadow-emerald-500/30',
-    accent: 'text-emerald-400',
-  },
-  A2: {
-    shortName: 'Elementary',
-    rank: 2,
-    bg: 'from-cyan-600/85 to-sky-700/85',
-    border: 'border-cyan-400/70',
-    glow: 'ring-2 ring-cyan-300/80 shadow-lg shadow-cyan-500/30',
-    accent: 'text-cyan-400',
-  },
-  B1: {
-    shortName: 'Intermediate',
-    rank: 3,
-    bg: 'from-blue-600/85 to-indigo-700/85',
-    border: 'border-blue-400/70',
-    glow: 'ring-2 ring-blue-300/80 shadow-lg shadow-blue-500/30',
-    accent: 'text-blue-400',
-  },
-  B2: {
-    shortName: 'Upper-Int.',
-    rank: 4,
-    bg: 'from-violet-600/85 to-indigo-800/85',
-    border: 'border-violet-400/70',
-    glow: 'ring-2 ring-violet-300/80 shadow-lg shadow-violet-500/30',
-    accent: 'text-violet-300',
-  },
-  C1: {
-    shortName: 'Advanced',
-    rank: 5,
-    bg: 'from-fuchsia-700/85 to-purple-800/85',
-    border: 'border-fuchsia-400/70',
-    glow: 'ring-2 ring-fuchsia-300/80 shadow-lg shadow-fuchsia-500/30',
-    accent: 'text-fuchsia-300',
-  },
-  C2: {
-    shortName: 'Proficient',
-    rank: 6,
-    bg: 'from-rose-700/85 to-red-800/85',
-    border: 'border-rose-400/70',
-    glow: 'ring-2 ring-rose-300/80 shadow-lg shadow-rose-500/30',
-    accent: 'text-rose-300',
-  },
-};
+const HERO_BENEFITS = [
+  'Aulas em vídeo, áudio e PDF',
+  'Prática de Speaking e pronúncia',
+  'Reading, Writing e Listening',
+  'Exercícios interativos e quizzes',
+  '3 primeiras aulas do A1 grátis',
+  'Certificado em PDF por nível (A1 ao C2)',
+];
 
-const FAQS = [
+const PHONE_LEVELS = [
+  { code: 'A1', name: 'Beginner', bg: 'from-emerald-500 to-green-600' },
+  { code: 'A2', name: 'Elementary', bg: 'from-cyan-500 to-teal-600' },
+  { code: 'B1', name: 'Intermediate', bg: 'from-blue-500 to-indigo-600' },
+  { code: 'B2', name: 'Upper-Intermediate', bg: 'from-violet-500 to-purple-600' },
+  { code: 'C1', name: 'Advanced', bg: 'from-fuchsia-500 to-pink-600' },
+  { code: 'C2', name: 'Proficient', bg: 'from-rose-500 to-red-600' },
+];
+
+const ROADMAP_LEVELS = [
   {
-    q: 'O valor de R$ 29,90 por mês libera realmente todos os 6 níveis e especializações?',
-    a: 'Sim. A assinatura única FLUENT IMMERSION MEMBERSHIP libera imediatamente os 6 níveis CEFR (A1 ao C2 — 360 aulas), Business English (30 aulas), Biblical English (30 aulas), Kids English (30 aulas), todos os laboratórios práticos, exames de 40 questões, assistente de IA e certificados digitais verificáveis, sem cobranças extras.',
+    code: 'A1',
+    title: 'Beginner',
+    badge: '3 primeiras aulas grátis',
+    desc: 'Base sólida do zero: apresentações, verb to be, rotina diária, vocabulário essencial e compreensão inicial.',
+    color: 'border-emerald-400/35 from-emerald-500/15 to-transparent',
+    codeColor: 'text-emerald-300',
   },
   {
-    q: 'Posso começar mesmo sabendo zero de inglês ou já tendo base intermediária?',
-    a: 'Pode sim. Ao entrar na plataforma, você pode iniciar da Aula 1 do Nível A1 (Beginner) ou fazer o Placement Test (Teste de Nivelamento) para descobrir exatamente qual nível CEFR corresponde ao seu conhecimento atual.',
+    code: 'A2',
+    title: 'Elementary',
+    badge: '60+ aulas completas',
+    desc: 'Conversas do dia a dia, viagens, trabalho, passado simples, futuro e escuta guiada com transcrição.',
+    color: 'border-cyan-400/35 from-cyan-500/15 to-transparent',
+    codeColor: 'text-cyan-300',
   },
   {
-    q: 'Existe fidelidade ou multa se eu decidir cancelar?',
-    a: 'Não há fidelidade nem taxas de cancelamento. Você gerencia e cancela sua assinatura mensal diretamente na sua conta em poucos cliques.',
+    code: 'B1',
+    title: 'Intermediate',
+    badge: '60+ aulas completas',
+    desc: 'Independência real para opiniões, narrativas, entrevistas, phrasal verbs e redação estruturada.',
+    color: 'border-blue-400/35 from-blue-500/15 to-transparent',
+    codeColor: 'text-blue-300',
   },
   {
-    q: 'Os certificados substituem exames oficiais como IELTS, TOEFL ou Cambridge?',
-    a: 'Não. Emitimos certificados digitais próprios de conclusão da Fluent Immersion após aprovação mínima de 80% no exame de 40 questões do nível, com código público verificável. Eles comprovam sua carga horária e conclusão na escola, mas não substituem certificações oficiais internacionais.',
+    code: 'B2',
+    title: 'Upper-Intermediate',
+    badge: '60+ aulas completas',
+    desc: 'Fluência profissional, debates complexos, apresentações, leitura crítica e precisão gramatical.',
+    color: 'border-violet-400/35 from-violet-500/15 to-transparent',
+    codeColor: 'text-violet-300',
   },
   {
-    q: 'O ambiente Kids English é realmente seguro para crianças?',
-    a: 'Sim. O modo Kids English funciona em ambiente dedicado, sem anúncios e sem chat público, exigindo configuração prévia de responsável legal com consentimento LGPD e PIN parental de 4 dígitos.',
+    code: 'C1',
+    title: 'Advanced',
+    badge: '60+ aulas completas',
+    desc: 'Nuances idiomáticas, discursos acadêmicos, negociação executiva e comunicação natural de alto nível.',
+    color: 'border-fuchsia-400/35 from-fuchsia-500/15 to-transparent',
+    codeColor: 'text-fuchsia-300',
+  },
+  {
+    code: 'C2',
+    title: 'Proficient',
+    badge: '60+ aulas completas',
+    desc: 'Domínio pleno do idioma com estilo, precisão retórica, leitura profunda e preparação internacional.',
+    color: 'border-amber-400/35 from-amber-500/15 to-transparent',
+    codeColor: 'text-amber-300',
+  },
+];
+
+const TESTIMONIALS = [
+  {
+    name: 'Camila Ferreira',
+    role: 'Analista de Marketing • Nível B1',
+    quote:
+      'Testei as 3 primeiras aulas do A1 grátis, adorei o formato com vídeo, leitura e áudio na mesma tela e assinei no mesmo dia. Já baixei meu certificado A1 e A2 em PDF!',
+  },
+  {
+    name: 'Rafael Oliveira',
+    role: 'Desenvolvedor Full-Stack • Nível B2',
+    quote:
+      'Por R$ 29,90 por mês tenho todas as trilhas do A1 ao C2 mais Business English. A prática diária de Listening e Speaking destravou minhas reuniões em inglês.',
+  },
+  {
+    name: 'Juliana Mendes',
+    role: 'Mãe e Empreendedora • Nível A2 + Kids',
+    quote:
+      'Estudo no celular à noite e meu filho pratica na área Kids English. Tudo muito organizado, bonito e com progresso claro em cada lição.',
   },
 ];
 
 export function LandingPage() {
-  const { navigate, profile } = useAuth();
-  const [selectedCefr, setSelectedCefr] = useState<string>('A1');
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const carouselRef = useRef<HTMLDivElement>(null);
+  const { navigate, profile, checkoutBusy, startDirectCheckout } = useAuth();
 
-  const activeLevel =
-    NORMALIZED_CEFR_LEVELS.find((l) => l.cefr === selectedCefr) || NORMALIZED_CEFR_LEVELS[0];
-  const activeStyle = CEFR_SHOWCASE_STYLES[activeLevel.cefr] || CEFR_SHOWCASE_STYLES.A1;
-  const previewLessons = activeLevel.modules.flatMap((m) => m.lessons).slice(0, 8);
-  const sampleVocab = previewLessons[0]?.focusVocab[0];
+  const handleGoCheckout = () => {
+    if (profile) {
+      void startDirectCheckout();
+    } else {
+      navigate('/register?next=checkout');
+    }
+  };
 
-  const goStart = () => navigate(profile ? '/dashboard' : '/register');
-  const goSubscribe = () => navigate(profile ? '/subscription' : '/register');
-
-  const scrollPreview = (dir: -1 | 1) => {
-    if (!carouselRef.current) return;
-    carouselRef.current.scrollBy({ left: dir * 320, behavior: 'smooth' });
+  const handleStartFree = () => {
+    if (profile) {
+      navigate('/dashboard');
+    } else {
+      navigate('/register');
+    }
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0D2C] text-slate-100">
-      {/* Strict 3-Zone Top Navigation Bar */}
-      <header className="sticky top-0 z-40 h-[72px] border-b border-indigo-400/15 bg-[#0C0F34]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <BrandLogo compact onClick={() => navigate('/')} />
+    <div className="min-h-screen bg-[#080722] text-slate-100 overflow-x-hidden">
+      {/* Top 3-Zone Navigation Bar — Matching Reference Image 4 */}
+      <header className="sticky top-0 z-40 bg-[#0A092B]/85 backdrop-blur-xl border-b border-indigo-400/15">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[76px] flex items-center justify-between gap-4">
+          <BrandLogo onClick={() => navigate('/')} />
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-indigo-100/85">
-            <a href="#por-dentro" className="hover:text-white transition-colors whitespace-nowrap">
-              Por Dentro
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-indigo-100/90">
+            <a href="#inicio" className="hover:text-white transition-colors whitespace-nowrap">
+              Início
             </a>
-            <a href="#metodologia" className="hover:text-white transition-colors whitespace-nowrap">
-              Metodologia
+            <a href="#o-curso" className="hover:text-white transition-colors whitespace-nowrap">
+              O Curso
             </a>
-            <a href="#especializacoes" className="hover:text-white transition-colors whitespace-nowrap">
-              Especializações
+            <a href="#como-funciona" className="hover:text-white transition-colors whitespace-nowrap">
+              Como Funciona
             </a>
-            <a href="#plano" className="hover:text-white transition-colors whitespace-nowrap">
-              Plano Único
+            <a href="#planos" className="hover:text-white transition-colors whitespace-nowrap">
+              Planos
+            </a>
+            <a href="#depoimentos" className="hover:text-white transition-colors whitespace-nowrap">
+              Depoimentos
             </a>
           </nav>
 
@@ -159,25 +167,25 @@ export function LandingPage() {
               <button
                 type="button"
                 onClick={() => navigate(profile.role === 'admin' ? '/admin' : '/dashboard')}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white text-sm font-bold transition-all whitespace-nowrap cursor-pointer shadow-lg shadow-violet-600/30"
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:brightness-110 text-white font-display font-bold text-sm shadow-lg shadow-violet-600/35 cursor-pointer whitespace-nowrap"
               >
-                Entrar no Painel
+                Acessar Minha Conta
               </button>
             ) : (
               <>
                 <button
                   type="button"
                   onClick={() => navigate('/login')}
-                  className="hidden sm:inline-flex px-3.5 py-2 text-sm font-semibold text-indigo-200 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+                  className="hidden sm:inline-flex px-3.5 py-2 text-sm font-semibold text-indigo-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Já sou aluno
+                  Entrar
                 </button>
                 <button
                   type="button"
-                  onClick={goStart}
-                  className="px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-[#120F33] font-display font-extrabold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer shadow-lg shadow-amber-500/25"
+                  onClick={handleStartFree}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:brightness-110 text-white font-display font-bold text-sm shadow-lg shadow-violet-600/40 cursor-pointer whitespace-nowrap"
                 >
-                  Assinar R$ 29,90/mês
+                  Começar Agora
                 </button>
               </>
             )}
@@ -185,139 +193,553 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* CONVERSION HERO BANNER — Matching Reference Palette & London Visual */}
-      <section className="relative overflow-hidden pt-8 pb-14 sm:pt-12 sm:pb-20">
-        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[960px] h-[440px] rounded-full bg-gradient-to-r from-violet-600/25 via-indigo-600/20 to-cyan-500/20 blur-3xl" />
+      {/* HERO SECTION — Matching Reference Image 4 */}
+      <section id="inicio" className="relative pt-8 pb-12 sm:pt-10 sm:pb-16 overflow-hidden">
+        {/* Atmospheric Cosmic Glows */}
+        <div className="pointer-events-none absolute -top-24 left-1/4 w-[620px] h-[520px] rounded-full bg-violet-600/25 blur-[130px]" />
+        <div className="pointer-events-none absolute top-24 right-0 w-[480px] h-[480px] rounded-full bg-fuchsia-600/20 blur-[130px]" />
+        <div className="pointer-events-none absolute bottom-0 left-1/3 w-[520px] h-[260px] rounded-full bg-indigo-500/20 blur-[120px]" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-r from-[#171A58] via-[#212674] to-[#1A1C54] border border-indigo-400/30 shadow-2xl">
-            {/* Background London Skyline Artwork */}
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-full lg:w-[56%] opacity-30 lg:opacity-95">
-              <LondonHeroArtwork className="w-full h-full object-cover" />
-            </div>
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#14174E] via-[#14174E]/95 lg:via-[#14174E]/78 to-transparent" />
-
-            <div className="relative px-6 py-9 sm:px-10 sm:py-12 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-7">
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-cyan-300">
-                  YOUR ENGLISH JOURNEY STARTS HERE
-                </p>
-
-                <h1 className="mt-3 font-display font-extrabold text-[clamp(2.2rem,4.3vw,3.65rem)] text-white tracking-tight leading-[1.06]">
-                  Aprenda Inglês do <span className="text-amber-300">A1 ao C2</span> com método completo por{' '}
-                  <span className="text-emerald-400 whitespace-nowrap">R$ 29,90/mês</span>
-                </h1>
-
-                <p className="mt-4 text-base sm:text-lg text-indigo-100/90 leading-relaxed max-w-2xl">
-                  450 aulas estruturadas em 15 etapas, prática guiada de fala, escuta, leitura, escrita e flashcards
-                  inteligentes — mais Business, Biblical e Kids English liberados na mesma assinatura.
-                </p>
-
-                {/* Inline Value Props matching mockup hero bar */}
-                <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs sm:text-sm font-medium text-white">
-                  <span className="inline-flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-full bg-violet-600 flex items-center justify-center">
-                      <Play className="w-3 h-3 fill-current text-white" />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* 3-Column Hero Composition: Headline + Mockups + London Student */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-6 items-center">
+            {/* LEFT COLUMN: Headline, Golden A1 ao C2, Subtitle & 6 Violet Checkmarks */}
+            <div className="lg:col-span-4 space-y-5">
+              <div>
+                <h1 className="font-display font-extrabold tracking-tight text-white text-4xl sm:text-[44px] leading-[1.06]">
+                  Aprenda Inglês do
+                  <span className="block mt-1 text-5xl sm:text-[56px] leading-none">
+                    <span className="bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 bg-clip-text text-transparent">
+                      A1
+                    </span>{' '}
+                    <span className="text-white text-4xl sm:text-[46px]">ao</span>{' '}
+                    <span className="bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 bg-clip-text text-transparent">
+                      C2
                     </span>
-                    450 Aulas Interativas
                   </span>
-                  <span className="inline-flex items-center gap-2">
-                    <Headphones className="w-4 h-4 text-cyan-300" />
-                    Áudios 0.75x a 1.25x
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <Mic className="w-4 h-4 text-fuchsia-300" />
-                    Laboratório de Fala
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-emerald-400" />
-                    Certificados A1–C2
-                  </span>
-                </div>
-
-                {/* Conversion CTA Row */}
-                <div className="mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
-                  <button
-                    type="button"
-                    onClick={goStart}
-                    className="px-7 py-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-[#120F33] font-display font-extrabold text-sm sm:text-base shadow-xl shadow-amber-500/30 inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-                  >
-                    <span>Começar Agora por R$ 29,90/mês</span>
-                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-                  </button>
-
-                  <a
-                    href="#por-dentro"
-                    className="px-6 py-4 rounded-xl bg-[#1F246A]/90 hover:bg-[#293088] border border-indigo-300/30 text-white font-semibold text-sm sm:text-base text-center transition-colors"
-                  >
-                    Ver Plataforma por Dentro
-                  </a>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-indigo-200/85">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    Acesso imediato após inscrição
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    Sem taxa de matrícula ou material
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    Cancele online quando quiser
-                  </span>
-                </div>
+                </h1>
+                {/* Curved Golden Underline matching Image 4 */}
+                <svg
+                  className="w-56 h-4 mt-1 text-amber-400"
+                  viewBox="0 0 240 18"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 13C66 3 162 2 236 10"
+                    stroke="currentColor"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
               </div>
 
-              {/* Right floating parchment note + quick offer summary card */}
-              <div className="lg:col-span-5 flex flex-col items-start lg:items-end justify-between gap-5">
-                <div className="rotate-[-4deg] rounded-xl bg-[#FDF6E3] border-2 border-amber-200 px-5 py-3.5 shadow-2xl shadow-black/45 text-center">
-                  <div className="font-display font-extrabold text-lg sm:text-xl text-[#1A1647] leading-tight">
-                    Do Básico à Fluência!
-                  </div>
-                  <div className="mt-1.5 h-1 w-24 mx-auto rounded-full bg-rose-500/85" />
-                </div>
+              <p className="text-indigo-100/90 text-[15px] sm:text-base leading-relaxed">
+                Um curso completo, interativo e prático para você desenvolver a sua fluência, no seu ritmo e com
+                resultados reais.
+              </p>
 
-                <div className="w-full max-w-xs rounded-2xl bg-[#121545]/92 backdrop-blur-md border border-violet-400/40 p-5 shadow-2xl">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
-                      <Crown className="w-4 h-4 fill-amber-400/30" />
-                      PLANO ÚNICO TOTAL
+              <ul className="space-y-2.5 pt-1">
+                {HERO_BENEFITS.map((item) => (
+                  <li key={item} className="flex items-center gap-3 text-sm sm:text-[15px] text-white/95 font-medium">
+                    <span className="w-5 h-5 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center shrink-0 shadow shadow-violet-600/40">
+                      <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
                     </span>
-                    <span className="text-xs font-mono text-emerald-300 font-bold">450 AULAS</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* CENTER COLUMN: Interactive Laptop + Smartphone Platform Preview */}
+            <div className="lg:col-span-5 relative py-2">
+              <div className="relative mx-auto max-w-[540px]">
+                {/* Laptop Frame */}
+                <div className="rounded-2xl bg-[#111235] border-2 border-indigo-300/30 shadow-2xl shadow-violet-950/80 overflow-hidden">
+                  {/* Top Laptop Bezel */}
+                  <div className="h-5 bg-[#0A0B24] border-b border-indigo-400/20 flex items-center justify-center">
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400/60" />
                   </div>
-                  <div className="mt-2.5 flex items-baseline gap-1">
-                    <span className="text-sm font-bold text-indigo-200">R$</span>
-                    <span className="font-display font-extrabold text-4xl text-white tabular-nums">29,90</span>
-                    <span className="text-xs text-indigo-300">/mês</span>
+
+                  {/* Inside Laptop Screen */}
+                  <div className="grid grid-cols-12 bg-[#0D0F33] p-2.5 gap-2">
+                    {/* Mini Sidebar */}
+                    <div className="col-span-3 hidden sm:flex flex-col gap-1 bg-[#141645] rounded-lg p-2 border border-indigo-400/15">
+                      <div className="text-[8px] font-extrabold text-white leading-tight mb-1">
+                        FLUENT <span className="text-amber-300">PRO</span>
+                      </div>
+                      {['Meu Curso', 'Aulas', 'Grammar Lab', 'Vocabulary', 'Listening', 'Speaking', 'Writing'].map(
+                        (nav, idx) => (
+                          <div
+                            key={nav}
+                            className={`px-1.5 py-1 rounded text-[8px] font-semibold truncate ${
+                              idx === 0
+                                ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white'
+                                : 'text-indigo-200/80'
+                            }`}
+                          >
+                            {nav}
+                          </div>
+                        )
+                      )}
+                    </div>
+
+                    {/* Mini Lesson Player Preview */}
+                    <div className="col-span-12 sm:col-span-9 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded bg-sky-500 text-white text-[9px] font-extrabold">
+                            A2
+                          </span>
+                          <span className="text-[10px] font-bold text-white truncate">Unit 3 – Daily Routine</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="w-16 h-1.5 rounded-full bg-indigo-950 overflow-hidden">
+                            <div className="w-3/4 h-full bg-emerald-400 rounded-full" />
+                          </div>
+                          <span className="text-[8px] font-bold text-emerald-300">75%</span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-12 gap-2">
+                        {/* Video Preview */}
+                        <div className="col-span-8 relative rounded-lg overflow-hidden border border-violet-400/30 aspect-video bg-[#17124A]">
+                          <img
+                            src={lessonTeacherImg}
+                            alt="Professor apresentando aula em vídeo"
+                            className="w-full h-full object-cover object-top"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#090822]/85 via-transparent to-transparent flex items-center justify-center">
+                            <span className="w-9 h-9 rounded-full bg-violet-600/90 border-2 border-white flex items-center justify-center shadow-lg">
+                              <Play className="w-4 h-4 text-white fill-current ml-0.5" />
+                            </span>
+                          </div>
+                          <div className="absolute bottom-1.5 left-2 right-2 flex items-center gap-1.5">
+                            <div className="flex-1 h-1 rounded-full bg-white/30 overflow-hidden">
+                              <div className="w-2/5 h-full bg-violet-400" />
+                            </div>
+                            <span className="text-[7px] text-white/90 font-mono">4:20 / 12:36</span>
+                          </div>
+                        </div>
+
+                        {/* Mini Activity Rail */}
+                        <div className="col-span-4 space-y-1">
+                          {[
+                            { icon: BookOpen, label: 'Reading' },
+                            { icon: Headphones, label: 'Listening' },
+                            { icon: Mic, label: 'Speaking' },
+                            { icon: PenTool, label: 'Writing' },
+                          ].map((act) => {
+                            const Icon = act.icon;
+                            return (
+                              <div
+                                key={act.label}
+                                className="flex items-center gap-1.5 px-1.5 py-1 rounded bg-[#181B52] border border-indigo-400/20 text-[8px] text-indigo-100 font-semibold"
+                              >
+                                <Icon className="w-2.5 h-2.5 text-violet-300 shrink-0" />
+                                <span className="truncate">{act.label}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Bottom Mini Feature Tiles */}
+                      <div className="grid grid-cols-5 gap-1">
+                        {[
+                          { icon: Play, label: 'Vídeo Aula', bg: 'from-violet-600 to-indigo-700' },
+                          { icon: FileText, label: 'Material PDF', bg: 'from-rose-600 to-purple-700' },
+                          { icon: Gamepad2, label: 'Exercícios', bg: 'from-blue-600 to-indigo-700' },
+                          { icon: Layers, label: 'Flashcards', bg: 'from-fuchsia-600 to-violet-700' },
+                          { icon: Trophy, label: 'Quiz', bg: 'from-amber-500 to-orange-600' },
+                        ].map((tile) => {
+                          const Icon = tile.icon;
+                          return (
+                            <div
+                              key={tile.label}
+                              className={`rounded-md bg-gradient-to-b ${tile.bg} p-1.5 text-center border border-white/15`}
+                            >
+                              <Icon className="w-3 h-3 text-white mx-auto mb-0.5" />
+                              <div className="text-[7px] font-bold text-white leading-tight truncate">{tile.label}</div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-xs text-indigo-200/85">
-                    Menos de R$ 1,00 por dia para estudar do A1 ao C2 com todas as especializações inclusas.
-                  </p>
+                </div>
+                {/* Laptop Base */}
+                <div className="mx-auto w-[92%] h-2.5 rounded-b-xl bg-gradient-to-b from-slate-300 to-slate-500 shadow-lg" />
+
+                {/* Overlapping Smartphone Mockup showing A1–C2 CEFR Levels */}
+                <div className="hidden sm:block absolute -right-3 -bottom-3 w-[132px] rounded-[22px] bg-[#0B0C28] border-[3px] border-slate-300/70 p-2 shadow-2xl shadow-black/70">
+                  <div className="w-10 h-1 rounded-full bg-indigo-400/40 mx-auto mb-1.5" />
+                  <div className="space-y-1">
+                    {PHONE_LEVELS.map((lvl) => (
+                      <div
+                        key={lvl.code}
+                        className={`rounded-lg bg-gradient-to-r ${lvl.bg} px-2 py-1 text-white shadow-sm`}
+                      >
+                        <div className="text-[10px] font-extrabold leading-none">{lvl.code}</div>
+                        <div className="text-[7px] text-white/90 leading-tight">{lvl.name}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN: Smiling Student with Headphones, English Book & Big Ben */}
+            <div className="lg:col-span-3 relative">
+              <div className="relative rounded-3xl overflow-hidden border border-violet-400/30 shadow-2xl shadow-violet-950/60 aspect-[3/4] max-w-[320px] mx-auto">
+                <img
+                  src={heroStudentImg}
+                  alt="Aluna sorrindo com fones de ouvido e livro de inglês diante do Big Ben"
+                  className="w-full h-full object-cover object-top"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080722] via-transparent to-transparent opacity-70" />
+                <div className="absolute bottom-3 left-3 right-3 rounded-xl bg-[#0D0E36]/85 backdrop-blur-md border border-indigo-400/30 px-3 py-2 flex items-center justify-between">
+                  <div>
+                    <div className="text-[11px] font-bold text-white">Do A1 ao C2</div>
+                    <div className="text-[10px] text-amber-300 font-semibold">450+ aulas interativas</div>
+                  </div>
+                  <div className="flex items-center gap-0.5 text-amber-400">
+                    <Star className="w-3.5 h-3.5 fill-current" />
+                    <span className="text-xs font-extrabold text-white ml-0.5">4.9</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Concrete Numbers Trust Strip */}
-          <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {[
-              { num: '360', label: 'Aulas Principais CEFR', sub: '60 aulas por nível (A1 ao C2)' },
-              { num: '90', label: 'Aulas de Especialização', sub: 'Business, Biblical e Kids inclusos' },
-              { num: '15', label: 'Etapas por Aula', sub: 'Teoria em PT-BR + prática em inglês' },
-              { num: '40', label: 'Questões por Exame', sub: 'Aprovação 80% + certificado verificável' },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className="rounded-2xl bg-[#131747] border border-indigo-400/20 px-5 py-4 flex items-center gap-4"
-              >
-                <div className="font-display font-extrabold text-3xl text-amber-300 tabular-nums shrink-0">
-                  {stat.num}
+          {/* GLOWING VIOLET PRICING CARD — Matching Image 4 */}
+          <div className="mt-8 sm:mt-10 max-w-4xl mx-auto">
+            <div className="rounded-3xl bg-gradient-to-r from-[#211058]/95 via-[#2E1372]/95 to-[#1D1252]/95 border-2 border-violet-400/60 p-5 sm:p-7 shadow-[0_0_55px_-10px_rgba(168,85,247,0.6)]">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                <div className="md:col-span-6 text-center md:text-left md:border-r md:border-violet-300/25 md:pr-6">
+                  <div className="text-base sm:text-lg font-semibold text-indigo-200/80">
+                    De{' '}
+                    <span className="line-through decoration-rose-500 decoration-2 text-indigo-100">R$ 59,90</span>
+                  </div>
+                  <div className="mt-1 flex items-baseline justify-center md:justify-start gap-2">
+                    <span className="text-sm sm:text-base font-semibold text-indigo-100">Por apenas</span>
+                    <span className="font-display font-extrabold text-4xl sm:text-5xl bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 bg-clip-text text-transparent tabular-nums">
+                      R$ 29,90
+                    </span>
+                    <span className="text-base sm:text-lg font-bold text-white">/mês</span>
+                  </div>
+                  <p className="text-xs text-indigo-200/80 mt-1.5">
+                    Cancele quando quiser • Checkout seguro Mercado Pago
+                  </p>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-white truncate">{stat.label}</div>
-                  <div className="text-xs text-indigo-300/85 truncate">{stat.sub}</div>
+
+                <div className="md:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[
+                    'Acesso imediato',
+                    'Todos os níveis (A1 ao C2)',
+                    'Atualizações contínuas',
+                    'Suporte ao aluno',
+                  ].map((feat) => (
+                    <div key={feat} className="flex items-center gap-2.5 text-sm font-semibold text-white">
+                      <span className="w-5 h-5 rounded-md bg-amber-400 text-[#160D38] flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </span>
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* BOTTOM CONVERSION STRIP — Matching Image 4 */}
+          <div className="mt-7 max-w-5xl mx-auto">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div className="md:col-span-3 flex items-center justify-center md:justify-end gap-5 text-xs sm:text-sm font-semibold text-indigo-100">
+                <div className="flex items-center gap-2">
+                  <Monitor className="w-5 h-5 text-indigo-300 shrink-0" />
+                  <span>100% Online</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <InfinityIcon className="w-5 h-5 text-indigo-300 shrink-0" />
+                  <span>Acesso completo</span>
+                </div>
+              </div>
+
+              <div className="md:col-span-5 flex flex-col items-center">
+                <button
+                  type="button"
+                  disabled={checkoutBusy}
+                  onClick={handleGoCheckout}
+                  className="w-full py-4 px-8 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-300 hover:brightness-105 text-[#140D33] font-display font-extrabold text-lg sm:text-xl shadow-[0_0_40px_-4px_rgba(251,191,36,0.7)] transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-70"
+                >
+                  <span>{checkoutBusy ? 'Abrindo Checkout...' : 'Começar Agora'}</span>
+                  <ArrowRight className="w-5 h-5 stroke-[2.75]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStartFree}
+                  className="mt-2.5 text-xs sm:text-sm text-indigo-200 hover:text-amber-300 font-semibold transition-colors cursor-pointer"
+                >
+                  Prefere testar antes? Cadastre-se grátis por e-mail e assista às 3 primeiras aulas do A1 →
+                </button>
+              </div>
+
+              <div className="md:col-span-4 flex items-center justify-center md:justify-start gap-5 text-xs sm:text-sm font-semibold text-indigo-100">
+                <div className="flex items-center gap-2">
+                  <Award className="w-5 h-5 text-indigo-300 shrink-0" />
+                  <span>Certificado por nível</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Smartphone className="w-5 h-5 text-indigo-300 shrink-0" />
+                  <span>Celular, tablet e PC</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION: O CURSO — CEFR A1 AO C2 + ESPECIALIZAÇÕES */}
+      <section id="o-curso" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#0B0A2B]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10">
+            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white">
+              Jornada estruturada do <span className="text-amber-300">A1 ao C2</span>
+            </h2>
+            <p className="text-indigo-200/85 mt-3 text-sm sm:text-base">
+              Cada aula combina explicação em vídeo/áudio, texto de leitura, vocabulário interativo, gramática,
+              listening, speaking, writing e exercícios com progresso salvo automaticamente.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {ROADMAP_LEVELS.map((lvl) => (
+              <div
+                key={lvl.code}
+                className={`rounded-2xl bg-gradient-to-b ${lvl.color} bg-[#141447] border p-6 flex flex-col justify-between`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className={`font-display font-extrabold text-2xl ${lvl.codeColor}`}>
+                      {lvl.code} <span className="text-white text-lg font-bold">• {lvl.title}</span>
+                    </span>
+                    <span className="text-[11px] font-bold text-indigo-200 bg-white/8 px-2.5 py-1 rounded-lg">
+                      {lvl.badge}
+                    </span>
+                  </div>
+                  <p className="text-sm text-indigo-200/85 leading-relaxed">{lvl.desc}</p>
+                </div>
+                <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-indigo-200">
+                  <span>Certificado PDF ao atingir 60%</span>
+                  <button
+                    type="button"
+                    onClick={lvl.code === 'A1' ? handleStartFree : handleGoCheckout}
+                    className="font-bold text-amber-300 hover:text-amber-200 cursor-pointer"
+                  >
+                    {lvl.code === 'A1' ? 'Testar 3 aulas grátis →' : 'Assinar agora →'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* 3 Specializations Strip */}
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                icon: Briefcase,
+                title: 'Business English',
+                desc: 'Reuniões, negociações, apresentações executivas, e-mails corporativos e entrevistas.',
+              },
+              {
+                icon: BookOpen,
+                title: 'Biblical English',
+                desc: 'Leitura, vocabulário e compreensão de passagens bíblicas em inglês com clareza.',
+              },
+              {
+                icon: Smile,
+                title: 'Kids English',
+                desc: 'Ambiente lúdico com estrelas, jogos e controle parental para crianças.',
+              },
+            ].map((sp) => {
+              const Icon = sp.icon;
+              return (
+                <div
+                  key={sp.title}
+                  className="rounded-2xl bg-[#15174D] border border-indigo-400/20 p-5 flex items-start gap-3.5"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-violet-500/20 border border-violet-400/35 flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5 text-amber-300" />
+                  </div>
+                  <div>
+                    <h3 className="font-display font-bold text-white text-base">{sp.title}</h3>
+                    <p className="text-xs sm:text-sm text-indigo-200/80 mt-1 leading-relaxed">{sp.desc}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION: COMO FUNCIONA */}
+      <section id="como-funciona" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#080722]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white">
+              Como funciona a sua evolução
+            </h2>
+            <p className="text-indigo-200/80 mt-2.5 text-sm sm:text-base">
+              Comece gratuitamente em segundos e desbloqueie toda a plataforma quando estiver pronto.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                step: '01',
+                title: 'Cadastro rápido por e-mail',
+                desc: 'Crie sua conta grátis agora e assista às 3 primeiras aulas do Nível A1 para conhecer toda a metodologia.',
+              },
+              {
+                step: '02',
+                title: 'Assinatura direta R$ 29,90/mês',
+                desc: 'Clique em Assinar para ir direto ao checkout seguro do Mercado Pago e liberar A1 ao C2 + especializações.',
+              },
+              {
+                step: '03',
+                title: 'Teste final e Certificado em PDF',
+                desc: 'Conclua o exame final de cada nível com nota mínima 60% e baixe na hora seu certificado oficial em PDF.',
+              },
+            ].map((item) => (
+              <div
+                key={item.step}
+                className="rounded-2xl bg-[#131444] border border-indigo-400/25 p-6 relative overflow-hidden"
+              >
+                <div className="font-mono text-3xl font-extrabold text-violet-400/40 mb-3">{item.step}</div>
+                <h3 className="font-display font-bold text-lg text-white">{item.title}</h3>
+                <p className="text-sm text-indigo-200/85 mt-2 leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION: PLANOS */}
+      <section id="planos" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#0B0A2B]">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-10">
+            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white">
+              Escolha como começar hoje
+            </h2>
+            <p className="text-indigo-200/80 mt-2 text-sm sm:text-base">
+              Sem multas de fidelidade. Cancele sua assinatura mensal quando quiser.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+            {/* Free Trial Card */}
+            <div className="rounded-3xl bg-[#131546] border border-indigo-400/25 p-7 flex flex-col justify-between">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">Amostra Gratuita</div>
+                <h3 className="font-display font-extrabold text-2xl text-white mt-1">Conta Grátis</h3>
+                <div className="mt-4 flex items-baseline gap-1">
+                  <span className="font-display font-extrabold text-4xl text-white">R$ 0</span>
+                  <span className="text-sm text-indigo-300">para testar</span>
+                </div>
+                <ul className="mt-6 space-y-2.5 text-sm text-indigo-100/90">
+                  {[
+                    'Cadastro instantâneo pelo e-mail',
+                    'Acesso completo às 3 primeiras aulas do A1',
+                    'Player com vídeo, áudio, leitura e exercícios',
+                    'Teste de nivelamento CEFR incluído',
+                  ].map((f) => (
+                    <li key={f} className="flex items-center gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <button
+                type="button"
+                onClick={handleStartFree}
+                className="mt-7 w-full py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-indigo-300/30 text-white font-display font-bold text-sm transition-colors cursor-pointer"
+              >
+                Criar Conta Grátis (3 Aulas A1)
+              </button>
+            </div>
+
+            {/* Premium Monthly Plan Card */}
+            <div className="rounded-3xl bg-gradient-to-b from-[#2A156E] to-[#17124C] border-2 border-amber-400/70 p-7 flex flex-col justify-between shadow-2xl shadow-violet-900/50">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-300">Acesso Total</span>
+                  <span className="text-[11px] font-bold bg-amber-400 text-[#160D38] px-2.5 py-0.5 rounded-md">
+                    50% OFF
+                  </span>
+                </div>
+                <h3 className="font-display font-extrabold text-2xl text-white mt-1">Plano Mensal Completo</h3>
+                <div className="mt-4 flex items-baseline gap-2">
+                  <span className="text-sm line-through text-indigo-300/80">R$ 59,90</span>
+                  <span className="font-display font-extrabold text-4xl text-amber-300 tabular-nums">R$ 29,90</span>
+                  <span className="text-sm text-indigo-100">/mês</span>
+                </div>
+                <ul className="mt-6 space-y-2.5 text-sm text-white">
+                  {[
+                    'Todas as aulas do A1 ao C2 liberadas imediatamente',
+                    'Business English, Biblical English e Kids English',
+                    'Materiais em PDF, textos e áudios MP3 em cada aula',
+                    'Simulados finais e Certificado PDF com nota ≥ 60%',
+                    'Novas aulas adicionadas continuamente pelo criador',
+                  ].map((f) => (
+                    <li key={f} className="flex items-center gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <button
+                type="button"
+                disabled={checkoutBusy}
+                onClick={handleGoCheckout}
+                className="mt-7 w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:brightness-105 text-[#140D33] font-display font-extrabold text-sm shadow-lg shadow-amber-500/30 transition-all cursor-pointer disabled:opacity-60"
+              >
+                {checkoutBusy ? 'Abrindo Checkout...' : 'Assinar Agora — Ir para Checkout →'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION: DEPOIMENTOS */}
+      <section id="depoimentos" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#080722]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <h2 className="font-display font-extrabold text-3xl text-white">Quem estuda recomenda</h2>
+            <p className="text-indigo-200/80 mt-2 text-sm sm:text-base">
+              Resultados reais de alunos evoluindo do básico à fluência no próprio ritmo.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {TESTIMONIALS.map((t) => (
+              <div
+                key={t.name}
+                className="rounded-2xl bg-[#131546] border border-indigo-400/20 p-6 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center gap-1 text-amber-400 mb-3">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star key={n} className="w-4 h-4 fill-current" />
+                    ))}
+                  </div>
+                  <p className="text-sm text-indigo-100/90 leading-relaxed">"{t.quote}"</p>
+                </div>
+                <div className="mt-5 pt-3 border-t border-indigo-400/15">
+                  <div className="text-sm font-bold text-white">{t.name}</div>
+                  <div className="text-xs text-indigo-300">{t.role}</div>
                 </div>
               </div>
             ))}
@@ -325,590 +747,36 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* INTERACTIVE PLATFORM PREVIEW — Live Experience Matching the Mockup */}
-      <section id="por-dentro" className="py-14 sm:py-18 border-t border-indigo-400/15 bg-[#0E1138]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
-            <div className="max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">
-                EXPERIMENTE POR DENTRO ANTES DE ASSINAR
-              </p>
-              <h2 className="font-display font-extrabold text-2xl sm:text-4xl text-white mt-2">
-                Veja a interface real da sua área de estudos
-              </h2>
-              <p className="mt-2 text-sm sm:text-base text-indigo-200/85">
-                Clique nos níveis A1 a C2 abaixo para explorar os módulos, ouvir uma amostra de pronúncia em inglês e
-                navegar pelas aulas do currículo.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={goStart}
-              className="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-[#052316] font-display font-extrabold text-sm inline-flex items-center gap-2 self-start md:self-auto cursor-pointer shadow-lg shadow-emerald-600/25 whitespace-nowrap"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Criar Conta e Começar</span>
-            </button>
-          </div>
-
-          {/* Interactive Workspace Preview Container */}
-          <div className="rounded-[26px] bg-[#131747] border border-indigo-400/25 p-4 sm:p-6 shadow-2xl space-y-5">
-            {/* 6 Color-Coded CEFR Level Tabs */}
-            <div>
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="font-display font-bold text-sm sm:text-base text-white">
-                  Escolha o seu nível (CEFR)
-                </span>
-                <span className="text-xs text-indigo-300 tabular-nums">
-                  {activeLevel.workloadHours}h de carga horária no {activeLevel.cefr}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                {NORMALIZED_CEFR_LEVELS.map((lvl) => {
-                  const st = CEFR_SHOWCASE_STYLES[lvl.cefr] || CEFR_SHOWCASE_STYLES.A1;
-                  const selected = lvl.cefr === selectedCefr;
-                  return (
-                    <button
-                      key={lvl.id}
-                      type="button"
-                      onClick={() => setSelectedCefr(lvl.cefr)}
-                      className={`relative rounded-xl px-3.5 py-3 text-left border transition-all cursor-pointer bg-gradient-to-br ${st.bg} ${
-                        selected
-                          ? `${st.border} ${st.glow} -translate-y-0.5`
-                          : 'border-white/15 opacity-80 hover:opacity-100'
-                      }`}
-                    >
-                      {selected && (
-                        <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-400 text-[#0B0D2C] flex items-center justify-center shadow">
-                          <Check className="w-3 h-3 stroke-[3]" />
-                        </span>
-                      )}
-                      <div className="flex items-center gap-2">
-                        <SignalBarsIcon level={st.rank} className="w-4 h-4 text-white shrink-0" />
-                        <div>
-                          <div className="font-display font-extrabold text-base text-white leading-none">
-                            {lvl.cefr}
-                          </div>
-                          <div className="text-[11px] text-white/90 mt-0.5">{st.shortName}</div>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Level Spotlight Card + Audio Sample */}
-            <div className="rounded-2xl bg-[#181D58] border border-indigo-400/20 p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <div className="lg:col-span-4 relative rounded-xl overflow-hidden border border-white/15 min-h-[175px]">
-                <LevelSpotlightArtwork cefr={activeLevel.cefr} className="w-full h-full object-cover" />
-                <button
-                  type="button"
-                  onClick={goStart}
-                  className="absolute bottom-3 right-3 w-11 h-11 rounded-full bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shadow-lg border-2 border-white/85 cursor-pointer"
-                  aria-label={`Começar nível ${activeLevel.cefr}`}
-                >
-                  <Play className="w-5 h-5 fill-current ml-0.5" />
-                </button>
-              </div>
-
-              <div className="lg:col-span-4 flex flex-col justify-between">
-                <div>
-                  <h3 className="font-display font-extrabold text-xl sm:text-2xl text-white">
-                    Nível <span className={activeStyle.accent}>{activeLevel.cefr}</span> – {activeStyle.shortName}
-                  </h3>
-                  <p className="mt-1.5 text-xs sm:text-sm text-indigo-100/85 leading-relaxed">
-                    {activeLevel.description}
-                  </p>
-                </div>
-
-                {/* Live Interactive Audio Sample */}
-                {sampleVocab && (
-                  <div className="mt-4 rounded-xl bg-[#101340] border border-indigo-400/25 p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono uppercase text-cyan-300">
-                        Ouça uma palavra do {activeLevel.cefr}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => speakEnglish(`${sampleVocab[0]}. ${sampleVocab[4]}`)}
-                        className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                        <span>Ouvir</span>
-                      </button>
-                    </div>
-                    <div className="mt-1.5 flex items-baseline gap-2">
-                      <span className="font-display font-bold text-base text-white">{sampleVocab[0]}</span>
-                      <span className="text-xs font-mono text-indigo-300">{sampleVocab[2]}</span>
-                    </div>
-                    <div className="text-xs text-amber-300 font-medium">{sampleVocab[1]}</div>
-                  </div>
-                )}
-              </div>
-
-              <div className="lg:col-span-4 rounded-xl bg-[#101340] border border-indigo-400/20 p-4 flex flex-col justify-between">
-                <div>
-                  <div className="text-xs font-bold text-white mb-2.5">
-                    O que você vai dominar no {activeLevel.cefr}:
-                  </div>
-                  <ul className="space-y-2">
-                    {activeLevel.modules.slice(0, 6).map((mod) => (
-                      <li key={mod.id} className="flex items-start gap-2 text-xs text-indigo-100/90">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                        <span className="line-clamp-1">{mod.title}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={goStart}
-                  className="mt-4 w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-[#052316] font-display font-extrabold text-xs sm:text-sm cursor-pointer transition-all"
-                >
-                  Desbloquear Nível {activeLevel.cefr} (60 Aulas)
-                </button>
-              </div>
-            </div>
-
-            {/* Horizontal Lesson Cards Carousel Preview */}
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-violet-400" />
-                  <span className="font-display font-bold text-sm sm:text-base text-white">
-                    Prévia das Aulas do Nível {activeLevel.cefr}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-indigo-300 hidden sm:inline tabular-nums">60 aulas completas</span>
-                  <button
-                    type="button"
-                    onClick={() => scrollPreview(-1)}
-                    className="w-7 h-7 rounded-lg bg-[#212668] hover:bg-violet-600 text-white flex items-center justify-center cursor-pointer"
-                    aria-label="Anterior"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollPreview(1)}
-                    className="w-7 h-7 rounded-lg bg-[#212668] hover:bg-violet-600 text-white flex items-center justify-center cursor-pointer"
-                    aria-label="Próximo"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div ref={carouselRef} className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
-                {previewLessons.map((lesson, idx) => (
-                  <button
-                    key={lesson.id}
-                    type="button"
-                    onClick={goStart}
-                    className="w-[178px] shrink-0 rounded-xl overflow-hidden bg-white text-left shadow-lg hover:-translate-y-1 transition-all group cursor-pointer flex flex-col"
-                  >
-                    <div className="relative h-[94px] w-full overflow-hidden">
-                      <LessonThumbnailArt
-                        index={idx}
-                        cefr={lesson.cefr}
-                        title={lesson.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <span className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-violet-600 text-white flex items-center justify-center shadow border border-white/80">
-                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                      </span>
-                    </div>
-                    <div className="p-2.5 bg-white flex-1">
-                      <div className="text-[11px] font-bold text-indigo-600">Aula {lesson.lessonNumber}</div>
-                      <div className="text-xs font-extrabold text-slate-900 line-clamp-2 mt-0.5 leading-snug">
-                        {lesson.title}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Bottom 4 Gradient Pillars matching dashboard footer strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-              <div className="rounded-xl px-4 py-3.5 bg-gradient-to-r from-violet-600 to-fuchsia-600 flex items-center gap-3">
-                <Target className="w-6 h-6 text-white shrink-0" />
-                <div>
-                  <div className="font-display font-bold text-sm text-white">Placement Test</div>
-                  <div className="text-[11px] text-purple-100">Descubra seu nível CEFR</div>
-                </div>
-              </div>
-              <div className="rounded-xl px-4 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 flex items-center gap-3">
-                <SignalBarsIcon level={5} className="w-6 h-6 text-white shrink-0" />
-                <div>
-                  <div className="font-display font-bold text-sm text-white">Simulados CEFR</div>
-                  <div className="text-[11px] text-blue-100">40 questões por nível</div>
-                </div>
-              </div>
-              <div className="rounded-xl px-4 py-3.5 bg-gradient-to-r from-orange-500 to-red-600 flex items-center gap-3">
-                <Award className="w-6 h-6 text-white shrink-0" />
-                <div>
-                  <div className="font-display font-bold text-sm text-white">Certificados</div>
-                  <div className="text-[11px] text-orange-100">Código público verificável</div>
-                </div>
-              </div>
-              <div className="rounded-xl px-4 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 flex items-center gap-3">
-                <Compass className="w-6 h-6 text-white shrink-0" />
-                <div>
-                  <div className="font-display font-bold text-sm text-white">Especializações</div>
-                  <div className="text-[11px] text-emerald-50">Business • Biblical • Kids</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ASYMMETRIC BENTO METHODOLOGY SECTION */}
-      <section id="metodologia" className="py-16 sm:py-20 border-t border-indigo-400/15">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
-              ARQUITETURA DE RESULTADOS REAIS
-            </p>
-            <h2 className="font-display font-extrabold text-2xl sm:text-4xl text-white mt-2">
-              Cada aula tem 15 etapas para você ler, ouvir, entender e falar inglês de verdade
-            </h2>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 rounded-2xl bg-[#14184A] border border-indigo-400/20 p-6 sm:p-7 flex flex-col justify-between">
-              <div>
-                <div className="text-xs font-mono font-bold text-amber-300">01. LABORATÓRIOS INTERATIVOS</div>
-                <h3 className="font-display font-bold text-xl sm:text-2xl text-white mt-2">
-                  Quatro laboratórios práticos integrados à sua rotina diária
-                </h3>
-                <p className="mt-2.5 text-sm text-indigo-100/80 leading-relaxed">
-                  Nada de aulas passivas que você esquece no dia seguinte. Na Fluent Immersion, cada conceito vira
-                  prática ativa com memorização inteligente e acompanhamento de progresso.
-                </p>
-              </div>
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                {[
-                  { icon: Layers, title: 'Flashcards SRS (SM-2)', desc: 'Revisão espaçada com IPA e áudio', color: 'text-amber-300' },
-                  { icon: Headphones, title: 'Listening 0.75x–1.25x', desc: 'Transcrição opcional e questões', color: 'text-cyan-300' },
-                  { icon: Mic, title: 'Speaking com Voz', desc: 'Grave e compare sua pronúncia', color: 'text-emerald-300' },
-                  { icon: PenTool, title: 'Writing + Tutor IA', desc: 'Correção detalhada por nível', color: 'text-violet-300' },
-                ].map((lab) => {
-                  const Icon = lab.icon;
-                  return (
-                    <div key={lab.title} className="rounded-xl bg-[#0E1138] border border-indigo-400/20 p-3.5">
-                      <Icon className={`w-5 h-5 ${lab.color} mb-2`} />
-                      <div className="text-xs sm:text-sm font-bold text-white">{lab.title}</div>
-                      <div className="text-[11px] text-indigo-300 mt-0.5">{lab.desc}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 rounded-2xl bg-gradient-to-b from-[#211B66] to-[#14174A] border border-violet-400/35 p-6 sm:p-7 flex flex-col justify-between">
-              <div>
-                <div className="text-xs font-mono font-bold text-emerald-300">02. PROGRESSÃO SERIA CEFR</div>
-                <h3 className="font-display font-bold text-xl sm:text-2xl text-white mt-2">
-                  Gramática explicada em português claro, sem enrolação
-                </h3>
-                <p className="mt-2.5 text-sm text-indigo-100/85 leading-relaxed">
-                  Estruturas afirmativas, negativas, interrogativas, erros comuns de brasileiros e exercícios
-                  instantâneos em todas as 450 aulas.
-                </p>
-                <ul className="mt-5 space-y-2.5 text-sm text-indigo-100">
-                  {[
-                    'Continue exatamente na etapa onde parou',
-                    'Sequência diária, XP e conquistas motivadoras',
-                    'Exames finais de 40 questões com diagnóstico',
-                    'Certificado digital verificável ao concluir cada nível',
-                  ].map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <button
-                type="button"
-                onClick={goStart}
-                className="mt-6 w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-display font-bold text-sm transition-colors cursor-pointer"
-              >
-                Fazer Meu Teste de Nivelamento
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3 SPECIALIZATIONS INCLUDED */}
-      <section id="especializacoes" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#0E1138]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">
-              TUDO INCLUÍDO NO MESMO VALOR
-            </p>
-            <h2 className="font-display font-extrabold text-2xl sm:text-4xl text-white mt-2">
-              3 cursos completos de especialização sem pagar 1 centavo a mais
-            </h2>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {[
-              {
-                icon: Briefcase,
-                accent: 'from-blue-600 to-indigo-700',
-                title: 'Business English',
-                meta: '30 AULAS • 5 MÓDULOS',
-                desc: 'Domine entrevistas internacionais (STAR), reuniões globais, negociação executiva, apresentações, e-mails corporativos e finanças SaaS.',
-                action: () => navigate(profile ? '/course/business-english' : '/register'),
-              },
-              {
-                icon: BookOpen,
-                accent: 'from-violet-600 to-purple-700',
-                title: 'Biblical English',
-                meta: '30 AULAS • TEXTOS WEB / KJV',
-                desc: 'Aprenda inglês estudando passagens em domínio público do Antigo e Novo Testamento, vocabulário bíblico, oração, louvor e estudo indutivo.',
-                action: () => navigate(profile ? '/course/biblical-english' : '/register'),
-              },
-              {
-                icon: Smile,
-                accent: 'from-emerald-500 to-teal-600',
-                title: 'Kids English',
-                meta: '30 AULAS • SEGURO LGPD',
-                desc: 'Ambiente colorido e lúdico para crianças de 4 a 11 anos, sem anúncios e sem chat público, com controle e PIN exclusivo do responsável.',
-                action: () => navigate(profile ? '/kids' : '/register'),
-              },
-            ].map((spec) => {
-              const Icon = spec.icon;
-              return (
-                <div
-                  key={spec.title}
-                  className="rounded-2xl bg-[#15194D] border border-indigo-400/20 p-6 flex flex-col justify-between hover:border-violet-400/50 transition-colors"
-                >
-                  <div>
-                    <div
-                      className={`w-12 h-12 rounded-xl bg-gradient-to-br ${spec.accent} flex items-center justify-center text-white shadow-lg mb-4`}
-                    >
-                      <Icon className="w-6 h-6" />
-                    </div>
-                    <h3 className="font-display font-extrabold text-xl text-white">{spec.title}</h3>
-                    <div className="text-xs font-mono font-bold text-amber-300 mt-1">{spec.meta}</div>
-                    <p className="mt-3 text-sm text-indigo-100/80 leading-relaxed">{spec.desc}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={spec.action}
-                    className="mt-6 text-sm font-bold text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>Começar esta trilha</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* COMPARISON + SINGLE IRRESISTIBLE OFFER — R$ 29,90/mês */}
-      <section id="plano" className="py-16 sm:py-22 border-t border-indigo-400/15">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.22em] text-amber-300">
-              OFERTA ÚNICA E TRANSPARENTE
-            </p>
-            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">
-              Uma escola completa de inglês pelo preço de um lanche por mês
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {/* Comparison Column: Traditional School */}
-            <div className="lg:col-span-5 rounded-3xl bg-[#121542] border border-indigo-400/20 p-7 flex flex-col justify-between">
-              <div>
-                <div className="text-xs font-mono uppercase tracking-wider text-indigo-300">ESCOLAS TRADICIONAIS</div>
-                <div className="mt-2 font-display font-extrabold text-3xl text-indigo-200/75 line-through tabular-nums">
-                  R$ 390 – R$ 650/mês
-                </div>
-                <p className="mt-2 text-xs text-indigo-300/80">
-                  Além da mensalidade alta, costumam exigir contratos anuais, material caro e taxas extras.
-                </p>
-
-                <ul className="mt-6 space-y-3 text-sm text-indigo-200/75">
-                  {[
-                    'Contrato com multa de fidelidade',
-                    'Material didático cobrado à parte todo semestre',
-                    'Horários engessados que dificultam manter constância',
-                    'Business e Kids vendidos como cursos separados',
-                    'Pouca prática individual de escuta e revisão SRS',
-                  ].map((con) => (
-                    <li key={con} className="flex items-start gap-2.5">
-                      <X className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                      <span>{con}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-indigo-400/15 text-xs text-indigo-300/80">
-                Economize mais de <span className="text-white font-bold">R$ 4.300 por ano</span> estudando com método
-                estruturado na Fluent Immersion.
-              </div>
-            </div>
-
-            {/* Main Conversion Offer Card — Matching Sidebar Premium Aesthetic */}
-            <div className="lg:col-span-7 rounded-3xl bg-gradient-to-b from-[#251D6B] via-[#1B1755] to-[#141446] border-2 border-amber-400/70 p-7 sm:p-9 shadow-2xl shadow-violet-900/40 flex flex-col justify-between">
-              <div>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-indigo-300/20">
-                  <div>
-                    <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-                      <Crown className="w-4 h-4 fill-amber-400/30" />
-                      <span>FLUENT IMMERSION MEMBERSHIP</span>
-                    </div>
-                    <h3 className="font-display font-extrabold text-2xl sm:text-3xl text-white mt-1.5">
-                      Acesso Total Ilimitado
-                    </h3>
-                  </div>
-
-                  <div className="shrink-0 sm:text-right">
-                    <div className="flex items-baseline sm:justify-end gap-1">
-                      <span className="text-lg font-bold text-amber-200">R$</span>
-                      <span className="font-display font-extrabold text-5xl text-white tabular-nums">29,90</span>
-                      <span className="text-sm text-indigo-200">/mês</span>
-                    </div>
-                    <div className="text-xs text-emerald-300 font-semibold mt-0.5">
-                      Sem taxa de matrícula • Cancele quando quiser
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-white">
-                  {[
-                    '360 aulas completas do A1 ao C2',
-                    'Business English (30 aulas) incluído',
-                    'Biblical English (30 aulas) incluído',
-                    'Kids English (30 aulas) seguro LGPD',
-                    'Teste de Nivelamento CEFR completo',
-                    'Simulados finais de 40 questões por nível',
-                    'Certificados digitais verificáveis',
-                    'Vocabulary SRS, Listening, Speaking & Writing',
-                    'Assistente de IA calibrado ao seu nível',
-                    'Acesso 24h em celular, tablet e computador',
-                  ].map((item) => (
-                    <div key={item} className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-8">
-                <button
-                  type="button"
-                  onClick={goSubscribe}
-                  className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-[#120F33] font-display font-extrabold text-base sm:text-lg shadow-xl shadow-amber-500/30 inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
-                >
-                  <span>Garantir Meu Acesso por R$ 29,90/mês</span>
-                  <ArrowRight className="w-5 h-5 stroke-[2.5]" />
-                </button>
-
-                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-indigo-200/85">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                    Pagamento seguro via Mercado Pago
-                  </span>
-                  <span>•</span>
-                  <span>Proteção de dados conforme LGPD</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="py-16 border-t border-indigo-400/15 bg-[#0E1138]">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white text-center mb-8">
-            Dúvidas Frequentes Antes de Começar
-          </h2>
-          <div className="space-y-3">
-            {FAQS.map((item, idx) => {
-              const open = openFaq === idx;
-              return (
-                <div
-                  key={item.q}
-                  className="rounded-2xl bg-[#15194D] border border-indigo-400/20 overflow-hidden"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(open ? null : idx)}
-                    className="w-full px-5 py-4 flex items-center justify-between text-left gap-4 cursor-pointer"
-                  >
-                    <span className="font-display font-bold text-sm sm:text-base text-white">{item.q}</span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-amber-300 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                  {open && (
-                    <div className="px-5 pb-4 text-sm text-indigo-100/80 leading-relaxed">{item.a}</div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* FINAL CONVERSION CALLOUT */}
-      <section className="py-14 border-t border-indigo-400/15">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl bg-gradient-to-r from-violet-700 via-purple-700 to-indigo-700 border border-white/15 px-6 py-9 sm:px-10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl">
-            <div className="text-center md:text-left">
-              <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase text-amber-300">
-                <Sparkles className="w-4 h-4" />
-                <span>COMECE HOJE MESMO</span>
-              </div>
-              <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white mt-1.5">
-                Dê o primeiro passo da sua fluência em inglês agora
-              </h2>
-              <p className="text-sm text-indigo-100/90 mt-1">
-                Crie sua conta, faça seu teste de nivelamento e tenha acesso completo por R$ 29,90/mês.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={goStart}
-              className="px-7 py-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-[#120F33] font-display font-extrabold text-sm sm:text-base whitespace-nowrap cursor-pointer shadow-xl shadow-black/30"
-            >
-              Criar Minha Conta Agora
-            </button>
-          </div>
-        </div>
-      </section>
-
       {/* QUIET FOOTER */}
-      <footer className="py-10 border-t border-indigo-400/15 bg-[#080922]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <BrandLogo compact onClick={() => navigate('/')} />
-          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-indigo-300/85">
-            <button type="button" onClick={() => navigate('/verify')} className="hover:text-white cursor-pointer">
-              Validar Certificado
+      <footer className="border-t border-indigo-400/15 bg-[#07061C] py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-indigo-300/80">
+          <div className="flex items-center gap-3">
+            <BrandLogo compact onClick={() => navigate('/')} />
+            <span>© {new Date().getFullYear()} FLUENT IMMERSION. Todos os direitos reservados.</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <button
+              type="button"
+              onClick={() => navigate('/verify')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Verificar Certificado
             </button>
-            <button type="button" onClick={() => navigate('/login')} className="hover:text-white cursor-pointer">
-              Área do Aluno
+            <button
+              type="button"
+              onClick={() => navigate('/register')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Criar Conta Grátis
             </button>
-            <button type="button" onClick={() => navigate('/register')} className="hover:text-white cursor-pointer">
-              Assinar R$ 29,90/mês
+            <button
+              type="button"
+              onClick={() => navigate('/admin-login')}
+              className="inline-flex items-center gap-1 text-indigo-400 hover:text-cyan-300 transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Aba Admin</span>
             </button>
-            <span>© {new Date().getFullYear()} FLUENT IMMERSION — Your English Journey Starts Here.</span>
           </div>
         </div>
       </footer>

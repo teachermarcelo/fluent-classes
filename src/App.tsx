@@ -16,7 +16,7 @@ import { AdminCommandCenter } from './pages/AdminCommandCenter';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 function RouterView() {
-  const { route, profile, loading } = useAuth();
+  const { route, profile, loading, isRealAdmin } = useAuth();
   const cleanPath = route.split('?')[0].replace(/\/+$/, '') || '/';
 
   // Public Routes
@@ -24,6 +24,10 @@ function RouterView() {
   if (cleanPath === '/login') return <AuthPages mode="login" />;
   if (cleanPath === '/register') return <AuthPages mode="register" />;
   if (cleanPath === '/forgot-password') return <AuthPages mode="forgot" />;
+  if (cleanPath === '/admin-login') {
+    if (profile && isRealAdmin) return <AdminCommandCenter />;
+    return <AuthPages mode="admin" />;
+  }
   if (cleanPath === '/verify') return <CertificatesPage publicMode />;
   if (cleanPath.startsWith('/verify/')) {
     return <CertificatesPage publicMode initialCode={decodeURIComponent(cleanPath.slice('/verify/'.length))} />;
@@ -37,8 +41,11 @@ function RouterView() {
     );
   }
 
-  // Protected App Routes -> prompt login if unauthenticated
+  // Direct checkout route when unauthenticated -> register then auto-checkout
   if (!profile) {
+    if (cleanPath === '/checkout') {
+      return <AuthPages mode="register" defaultNext="checkout" />;
+    }
     return <AuthPages mode="login" />;
   }
 
@@ -58,11 +65,14 @@ function RouterView() {
   if (cleanPath === '/certificates') return <CertificatesPage />;
   if (cleanPath === '/kids') return <KidsEnvironment />;
   if (cleanPath === '/ai-assistant') return <AiAssistantPage />;
+  if (cleanPath === '/checkout') return <SubscriptionPage autoCheckout />;
   if (cleanPath === '/subscription') return <SubscriptionPage />;
   if (cleanPath === '/payment/success') return <SubscriptionPage returnState="success" />;
   if (cleanPath === '/payment/pending') return <SubscriptionPage returnState="pending" />;
   if (cleanPath === '/settings') return <AccountSettingsPage />;
-  if (cleanPath.startsWith('/admin')) return <AdminCommandCenter />;
+  if (cleanPath.startsWith('/admin')) {
+    return isRealAdmin ? <AdminCommandCenter /> : <AuthPages mode="admin" />;
+  }
 
   return <StudentDashboard />;
 }

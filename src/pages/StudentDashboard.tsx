@@ -30,7 +30,7 @@ import {
   SignalBarsIcon,
 } from '../components/VisualArtwork';
 import { useAuth } from '../context/AuthContext';
-import { NORMALIZED_CEFR_LEVELS } from '../data/curriculum/lessonEngine';
+import { isLessonFreeTrial, NORMALIZED_CEFR_LEVELS } from '../data/curriculum/lessonEngine';
 
 const CEFR_META: Record<
   string,
@@ -101,7 +101,7 @@ const CEFR_META: Record<
 };
 
 export function StudentDashboard() {
-  const { dashboard, navigate } = useAuth();
+  const { dashboard, customLessons, hasFullAccess, startDirectCheckout, navigate } = useAuth();
   const carouselRef = useRef<HTMLDivElement>(null);
   const [selectedCefr, setSelectedCefr] = useState<string>(dashboard?.profile.currentLevel || 'A1');
   const [showAllAchievements, setShowAllAchievements] = useState(false);
@@ -118,15 +118,17 @@ export function StudentDashboard() {
   const activeLevelObj =
     NORMALIZED_CEFR_LEVELS.find((l) => l.cefr === selectedCefr) || NORMALIZED_CEFR_LEVELS[0];
   const activeMeta = CEFR_META[activeLevelObj.cefr] || CEFR_META.A1;
-  const activeLevelLessons = activeLevelObj.modules.flatMap((m) => m.lessons);
+  const customForActiveLevel = customLessons.filter(
+    (c) => (c.category || 'main_journey') === 'main_journey' && c.cefr === activeLevelObj.cefr
+  );
+  const activeLevelLessons = [...activeLevelObj.modules.flatMap((m) => m.lessons), ...customForActiveLevel];
   const doneInActiveLevel = activeLevelLessons.filter((l) => completedLessonIds.has(l.id)).length;
   const activeLevelPct = Math.round((doneInActiveLevel / Math.max(1, activeLevelLessons.length)) * 100);
 
   const nextLessonInLevel =
     activeLevelLessons.find((l) => !completedLessonIds.has(l.id)) || activeLevelLessons[0];
 
-  const isSelectedUnlocked =
-    profile.unlockedLevels.includes(activeLevelObj.cefr as any) || profile.role === 'admin';
+  const isSelectedUnlocked = hasFullAccess || activeLevelObj.cefr === 'A1';
 
   // Overall Progress Donut math
   const totalCompleted = completedLessonIds.size;
@@ -414,11 +416,13 @@ export function StudentDashboard() {
               >
                 {activeLevelLessons.slice(0, 18).map((lesson, idx) => {
                   const isDone = completedLessonIds.has(lesson.id);
+                  const isFree = isLessonFreeTrial(lesson);
+                  const unlocked = hasFullAccess || isFree;
                   return (
                     <button
                       key={lesson.id}
                       type="button"
-                      onClick={() => navigate(`/lesson/${lesson.id}`)}
+                      onClick={() => (unlocked ? navigate(`/lesson/${lesson.id}`) : void startDirectCheckout())}
                       className="w-[172px] shrink-0 snap-start rounded-xl overflow-hidden bg-white text-left shadow-lg hover:-translate-y-1 transition-all group cursor-pointer flex flex-col border border-white/20"
                     >
                       <div className="relative h-[96px] w-full overflow-hidden bg-[#1D215E]">
@@ -426,15 +430,32 @@ export function StudentDashboard() {
                           index={idx}
                           cefr={lesson.cefr}
                           title={lesson.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${
+                            unlocked ? '' : 'opacity-65'
+                          }`}
                         />
+                        {isFree && !hasFullAccess && (
+                          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[9px] font-extrabold shadow">
+                            GRÁTIS
+                          </span>
+                        )}
+                        {!unlocked && (
+                          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-amber-400 text-[#140D33] text-[9px] font-extrabold shadow inline-flex items-center gap-0.5">
+                            <Lock className="w-2.5 h-2.5" />
+                            ASSINAR
+                          </span>
+                        )}
                         {isDone ? (
                           <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow border border-white">
                             <Check className="w-3.5 h-3.5 stroke-[3]" />
                           </span>
-                        ) : (
+                        ) : unlocked ? (
                           <span className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-violet-600 text-white flex items-center justify-center shadow border border-white/80 group-hover:scale-110 transition-transform">
                             <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                          </span>
+                        ) : (
+                          <span className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-[#140D33]/90 text-amber-300 flex items-center justify-center shadow border border-amber-400/60">
+                            <Lock className="w-3.5 h-3.5" />
                           </span>
                         )}
                       </div>

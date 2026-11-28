@@ -6,6 +6,7 @@ import {
   Briefcase,
   CheckCircle2,
   ChevronDown,
+  CreditCard,
   GraduationCap,
   Lock,
   PlayCircle,
@@ -15,10 +16,10 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
-import { COURSE_CATALOG, getCourseBySlug } from '../data/curriculum/lessonEngine';
+import { COURSE_CATALOG, getCourseBySlug, isLessonFreeTrial } from '../data/curriculum/lessonEngine';
 
 export function CoursesCatalog({ slug }: { slug?: string }) {
-  const { dashboard, navigate, customLessons } = useAuth();
+  const { dashboard, navigate, customLessons, hasFullAccess, startDirectCheckout, checkoutBusy } = useAuth();
   const [search, setSearch] = useState('');
 
   const completedSet = useMemo(
@@ -41,20 +42,32 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
 
   if (selectedCourse) {
     const level = selectedCourse.levels[activeLevelIndex] || selectedCourse.levels[0];
-    const unlockedLevels = dashboard?.profile.unlockedLevels || ['A1'];
-    const isAdmin = dashboard?.profile.role === 'admin';
-    const isLevelUnlocked =
-      selectedCourse.category !== 'main_journey' ||
-      unlockedLevels.includes(level.cefr as any) ||
-      isAdmin;
+    const passScore = dashboard?.adminSettings.minExamPassScore || 60;
 
-    const allLevelLessonIds = level.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    // Match custom lessons strictly to this course category AND CEFR level (for main_journey)
+    const matchingCustom = customLessons.filter((c) => {
+      const cat = c.category || (c.courseId === 'business-english' ? 'business' : c.courseId === 'biblical-english' ? 'biblical' : c.courseId === 'kids-english' ? 'kids' : 'main_journey');
+      if (selectedCourse.category === 'main_journey') {
+        return cat === 'main_journey' && c.cefr === level.cefr;
+      }
+      return cat === selectedCourse.category || c.courseId === selectedCourse.id;
+    });
+
+    const filteredCustom = search.trim()
+      ? matchingCustom.filter(
+          (l) =>
+            l.title.toLowerCase().includes(search.toLowerCase()) ||
+            l.grammarTopic.toLowerCase().includes(search.toLowerCase()) ||
+            l.theme.toLowerCase().includes(search.toLowerCase())
+        )
+      : matchingCustom;
+
+    const allLevelLessonIds = [
+      ...level.modules.flatMap((m) => m.lessons.map((l) => l.id)),
+      ...matchingCustom.map((c) => c.id),
+    ];
     const completedInLevel = allLevelLessonIds.filter((id) => completedSet.has(id)).length;
     const pct = Math.round((completedInLevel / Math.max(1, allLevelLessonIds.length)) * 100);
-
-    const matchingCustom = customLessons.filter(
-      (c) => c.courseId === selectedCourse.id || c.cefr === level.cefr
-    );
 
     const filteredModules = level.modules
       .map((mod) => ({
@@ -77,30 +90,51 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
             <button
               type="button"
               onClick={() => navigate('/courses')}
-              className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-sm text-indigo-300 hover:text-white cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Voltar para Meus Cursos
             </button>
 
             <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-indigo-300/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar aula ou gramática..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#0D1429] border border-slate-800 focus:border-violet-500 focus:outline-none text-xs text-white"
+                className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#131645] border border-indigo-400/25 focus:border-violet-400 focus:outline-none text-xs text-white"
               />
             </div>
           </div>
 
-          {/* CEFR Level Selector (for English Master Journey) */}
+          {!hasFullAccess && (
+            <div className="rounded-2xl bg-gradient-to-r from-[#241566] to-[#17164D] border border-amber-400/45 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="text-xs sm:text-sm text-indigo-100">
+                <strong className="text-amber-300">Conta Gratuita (Amostra A1):</strong> as{' '}
+                <strong>3 primeiras aulas do Nível A1</strong> estão liberadas para teste. Assine por{' '}
+                <strong>R$ 29,90/mês</strong> para desbloquear todas as 450+ aulas e certificados em PDF.
+              </div>
+              <button
+                type="button"
+                disabled={checkoutBusy}
+                onClick={() => void startDirectCheckout()}
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:brightness-105 text-[#140D33] font-display font-extrabold text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>{checkoutBusy ? 'Abrindo Checkout...' : 'Assinar R$ 29,90/mês →'}</span>
+              </button>
+            </div>
+          )}
+
+          {/* CEFR Level Selector */}
           {selectedCourse.levels.length > 1 && (
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
               {selectedCourse.levels.map((lvl, idx) => {
                 const active = idx === activeLevelIndex;
-                const unlocked = unlockedLevels.includes(lvl.cefr as any) || isAdmin;
+                const extraCount = customLessons.filter(
+                  (c) => (c.category || 'main_journey') === 'main_journey' && c.cefr === lvl.cefr
+                ).length;
                 return (
                   <button
                     key={lvl.id}
@@ -111,15 +145,17 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
                     }}
                     className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer ${
                       active
-                        ? 'bg-violet-600/20 border-violet-500 text-white'
-                        : 'bg-[#0D1429] border-slate-800 text-slate-300 hover:border-slate-700'
+                        ? 'bg-violet-600/25 border-violet-400 text-white shadow-lg shadow-violet-900/40'
+                        : 'bg-[#131645] border-indigo-400/20 text-indigo-200 hover:border-indigo-400/45'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-display font-extrabold text-lg">{lvl.cefr}</span>
-                      {!unlocked && <Lock className="w-3.5 h-3.5 text-slate-500" />}
+                      {!hasFullAccess && lvl.cefr !== 'A1' && <Lock className="w-3.5 h-3.5 text-amber-300/80" />}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">60 aulas</div>
+                    <div className="text-[11px] text-indigo-300 mt-0.5 tabular-nums">
+                      {lvl.totalLessons + extraCount} aulas
+                    </div>
                   </button>
                 );
               })}
@@ -127,21 +163,22 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
           )}
 
           {/* Level Summary Banner */}
-          <div className="rounded-3xl bg-[#0D1429] border border-slate-800 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="rounded-3xl bg-[#131645] border border-indigo-400/25 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
-              <div className="font-mono text-xs uppercase tracking-wider text-cyan-400">
-                {level.cefr} • {level.workloadHours}h • {level.modules.length} módulos • {level.totalLessons} aulas
+              <div className="font-mono text-xs uppercase tracking-wider text-cyan-300">
+                {level.cefr} • {level.workloadHours}h • {level.modules.length} módulos •{' '}
+                {level.totalLessons + matchingCustom.length} aulas
               </div>
               <h2 className="font-display font-bold text-2xl text-white">{level.title}</h2>
-              <p className="text-sm text-slate-400">{level.description}</p>
+              <p className="text-sm text-indigo-200/80">{level.description}</p>
               <div className="pt-2 flex items-center gap-3">
-                <div className="flex-1 max-w-xs h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div className="flex-1 max-w-xs h-2.5 rounded-full bg-[#24296E] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <span className="text-xs font-mono text-slate-300 tabular-nums">
+                <span className="text-xs font-mono text-indigo-200 tabular-nums">
                   {completedInLevel}/{allLevelLessonIds.length} concluídas ({pct}%)
                 </span>
               </div>
@@ -152,10 +189,10 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
                 <button
                   type="button"
                   onClick={() => navigate(`/exams?level=${level.cefr}`)}
-                  className="px-4 py-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <GraduationCap className="w-4 h-4" />
-                  <span>Exame Final {level.cefr} (40 questões)</span>
+                  <span>Exame Final {level.cefr} (Nota {passScore}% → PDF)</span>
                 </button>
               )}
               {selectedCourse.category === 'kids' && (
@@ -171,19 +208,63 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
             </div>
           </div>
 
-          {!isLevelUnlocked && (
-            <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 text-sm text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span>
-                Nível {level.cefr} bloqueado na progressão acadêmica padrão. Conclua o exame anterior com 80%+ ou
-                realize o Teste de Nivelamento para acompanhar seu avanço.
-              </span>
-              <button
-                type="button"
-                onClick={() => navigate('/exams')}
-                className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold shrink-0 cursor-pointer"
-              >
-                Ir para Avaliações
-              </button>
+          {/* Creator-Published Custom Lessons Routed Directly Into This Level & Category */}
+          {filteredCustom.length > 0 && (
+            <div className="rounded-2xl bg-[#131645] border border-cyan-400/35 p-5">
+              <h3 className="font-display font-bold text-base text-cyan-300 flex items-center gap-2 mb-3">
+                <Sparkles className="w-4 h-4" />
+                Aulas Publicadas pelo Criador ({selectedCourse.category === 'main_journey' ? `Nível ${level.cefr}` : selectedCourse.title} • {filteredCustom.length})
+              </h3>
+              <div className="space-y-2.5">
+                {filteredCustom.map((cl) => {
+                  const done = completedSet.has(cl.id);
+                  const isFree = isLessonFreeTrial(cl);
+                  const unlocked = hasFullAccess || isFree;
+                  return (
+                    <div
+                      key={cl.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#0D1036] border border-indigo-400/20 px-4 py-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        {done ? (
+                          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                        ) : unlocked ? (
+                          <PlayCircle className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <Lock className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-white">{cl.title}</span>
+                            {isFree && !hasFullAccess && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                                GRÁTIS
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-indigo-300 mt-0.5">
+                            {cl.cefr} • Módulo {cl.moduleNumber} • {cl.grammarTopic}
+                            {cl.youtubeUrl ? ' • YouTube' : ''}
+                            {cl.audioUrl ? ' • Áudio MP3' : ''}
+                            {cl.htmlContent ? ' • HTML' : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => (unlocked ? navigate(`/lesson/${cl.id}`) : void startDirectCheckout())}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer self-start sm:self-center whitespace-nowrap ${
+                          unlocked
+                            ? 'bg-cyan-600 hover:bg-cyan-500 text-white'
+                            : 'bg-amber-400 hover:bg-amber-300 text-[#140D33]'
+                        }`}
+                      >
+                        {unlocked ? (done ? 'Revisar Aula' : 'Estudar Aula') : 'Assinar para Liberar'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -193,54 +274,74 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
               const isOpen = openModuleId ? openModuleId === mod.id : idx === 0;
               const modDone = mod.lessons.filter((l) => completedSet.has(l.id)).length;
               return (
-                <div key={mod.id} className="rounded-2xl bg-[#0D1429] border border-slate-800 overflow-hidden">
+                <div key={mod.id} className="rounded-2xl bg-[#131645] border border-indigo-400/25 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setOpenModuleId(isOpen ? '__none__' : mod.id)}
-                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-800/30 transition-colors cursor-pointer"
+                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-indigo-500/10 transition-colors cursor-pointer"
                   >
                     <div>
                       <div className="text-xs font-mono text-violet-300 uppercase">
                         Módulo {mod.moduleNumber} • {modDone}/{mod.lessons.length} concluídas
                       </div>
                       <div className="font-display font-bold text-base sm:text-lg text-white mt-0.5">{mod.title}</div>
-                      <div className="text-xs text-slate-400 mt-0.5">{mod.description}</div>
+                      <div className="text-xs text-indigo-300/80 mt-0.5">{mod.description}</div>
                     </div>
                     <ChevronDown
-                      className={`w-5 h-5 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                      className={`w-5 h-5 text-indigo-300 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
                     />
                   </button>
 
                   {isOpen && (
-                    <div className="border-t border-slate-800/80 divide-y divide-slate-800/60">
+                    <div className="border-t border-indigo-400/20 divide-y divide-indigo-400/15">
                       {mod.lessons.map((lesson) => {
                         const done = completedSet.has(lesson.id);
+                        const isFree = isLessonFreeTrial(lesson);
+                        const unlocked = hasFullAccess || isFree;
                         return (
                           <div
                             key={lesson.id}
-                            className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#080E1F]/70 transition-colors"
+                            className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#0D1036]/75 transition-colors"
                           >
                             <div className="flex items-start gap-3">
                               {done ? (
                                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                              ) : (
+                              ) : unlocked ? (
                                 <PlayCircle className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
+                              ) : (
+                                <Lock className="w-5 h-5 text-amber-300/85 shrink-0 mt-0.5" />
                               )}
                               <div>
-                                <div className="text-sm font-semibold text-white">
-                                  Aula {lesson.lessonNumber}: {lesson.title}
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-semibold text-white">
+                                    Aula {lesson.lessonNumber}: {lesson.title}
+                                  </span>
+                                  {isFree && !hasFullAccess && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                                      GRÁTIS (AMOSTRA A1)
+                                    </span>
+                                  )}
+                                  {!unlocked && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                                      ASSINANTE
+                                    </span>
+                                  )}
                                 </div>
-                                <div className="text-xs text-slate-400 mt-0.5">
-                                  Gramática: {lesson.grammarTopic} • 15 etapas interativas
+                                <div className="text-xs text-indigo-300/85 mt-0.5">
+                                  Gramática: {lesson.grammarTopic} • Vídeo, Reading, Listening, Speaking, Writing & PDF
                                 </div>
                               </div>
                             </div>
                             <button
                               type="button"
-                              onClick={() => navigate(`/lesson/${lesson.id}`)}
-                              className="px-4 py-2 rounded-xl bg-violet-600/20 hover:bg-violet-600 text-violet-200 hover:text-white border border-violet-500/30 text-xs font-semibold transition-colors whitespace-nowrap self-start sm:self-center cursor-pointer"
+                              onClick={() => (unlocked ? navigate(`/lesson/${lesson.id}`) : void startDirectCheckout())}
+                              className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap self-start sm:self-center cursor-pointer ${
+                                unlocked
+                                  ? 'bg-violet-600/25 hover:bg-violet-600 text-violet-100 hover:text-white border border-violet-400/35'
+                                  : 'bg-amber-400 hover:bg-amber-300 text-[#140D33]'
+                              }`}
                             >
-                              {done ? 'Revisar Aula' : 'Iniciar Aula'}
+                              {unlocked ? (done ? 'Revisar Aula' : 'Iniciar Aula') : 'Assinar R$ 29,90'}
                             </button>
                           </div>
                         );
@@ -251,38 +352,6 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
               );
             })}
           </div>
-
-          {/* Admin-Published Custom Lessons for this Course */}
-          {matchingCustom.length > 0 && (
-            <div className="rounded-2xl bg-[#0D1429] border border-cyan-500/30 p-5">
-              <h3 className="font-display font-bold text-base text-cyan-300 flex items-center gap-2 mb-3">
-                <Sparkles className="w-4 h-4" />
-                Aulas Extras Publicadas pela Coordenação
-              </h3>
-              <div className="space-y-2.5">
-                {matchingCustom.map((cl) => (
-                  <div
-                    key={cl.id}
-                    className="flex items-center justify-between rounded-xl bg-[#070B19] border border-slate-800 px-4 py-3"
-                  >
-                    <div>
-                      <div className="text-sm font-semibold text-white">{cl.title}</div>
-                      <div className="text-xs text-slate-400">
-                        {cl.cefr} • {cl.grammarTopic}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/lesson/${cl.id}`)}
-                      className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      Estudar Aula
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </AppLayout>
     );
@@ -299,43 +368,51 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
   return (
     <AppLayout
       title="Meus Cursos"
-      subtitle="450 aulas estruturadas incluídas na assinatura única FLUENT IMMERSION MEMBERSHIP"
+      subtitle="Jornada completa do A1 ao C2 + Especializações — 3 primeiras aulas do A1 gratuitas para teste"
     >
       <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {COURSE_CATALOG.map((course) => {
             const Icon = iconByCategory[course.category];
-            const courseLessonIds = course.levels.flatMap((lv) => lv.modules.flatMap((m) => m.lessons.map((l) => l.id)));
+            const courseCustom = customLessons.filter(
+              (c) => (c.category || 'main_journey') === course.category || c.courseId === course.id
+            );
+            const courseLessonIds = [
+              ...course.levels.flatMap((lv) => lv.modules.flatMap((m) => m.lessons.map((l) => l.id))),
+              ...courseCustom.map((c) => c.id),
+            ];
             const doneCount = courseLessonIds.filter((id) => completedSet.has(id)).length;
             const pct = Math.round((doneCount / Math.max(1, courseLessonIds.length)) * 100);
 
             return (
               <div
                 key={course.id}
-                className="rounded-3xl bg-[#0D1429] border border-slate-800 hover:border-violet-500/45 p-6 flex flex-col justify-between transition-colors"
+                className="rounded-3xl bg-[#131645] border border-indigo-400/25 hover:border-violet-400/55 p-6 flex flex-col justify-between transition-colors shadow-xl"
               >
                 <div>
                   <div className="flex items-center justify-between gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-violet-600/15 border border-violet-500/30 flex items-center justify-center text-cyan-400">
+                    <div className="w-12 h-12 rounded-2xl bg-violet-600/20 border border-violet-400/35 flex items-center justify-center text-cyan-300">
                       <Icon className="w-6 h-6" />
                     </div>
-                    <span className="font-mono text-xs text-slate-400 tabular-nums">{course.totalLessons} aulas</span>
+                    <span className="font-mono text-xs text-indigo-300 tabular-nums">
+                      {course.totalLessons + courseCustom.length} aulas
+                    </span>
                   </div>
                   <h2 className="font-display font-bold text-xl text-white mt-4">{course.title}</h2>
-                  <p className="text-xs font-medium text-violet-300 mt-1">{course.subtitle}</p>
-                  <p className="text-sm text-slate-400 mt-3 leading-relaxed">{course.description}</p>
+                  <p className="text-xs font-medium text-amber-300 mt-1">{course.subtitle}</p>
+                  <p className="text-sm text-indigo-200/80 mt-3 leading-relaxed">{course.description}</p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-slate-800/80 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
+                <div className="mt-6 pt-4 border-t border-indigo-400/20 space-y-3">
+                  <div className="flex items-center justify-between text-xs text-indigo-300">
                     <span>Progresso geral</span>
                     <span className="font-mono text-cyan-300 tabular-nums">
                       {doneCount}/{courseLessonIds.length} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-[#24296E] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -346,7 +423,7 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
                       onClick={() =>
                         navigate(course.category === 'kids' ? '/kids' : `/course/${course.slug}`)
                       }
-                      className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <span>{course.category === 'kids' ? 'Abrir Kids English' : 'Explorar Módulos'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -355,9 +432,9 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
                       <button
                         type="button"
                         onClick={() => navigate(`/course/${course.slug}`)}
-                        className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                        className="text-xs text-indigo-300 hover:text-white cursor-pointer"
                       >
-                        Ver lista de 30 aulas
+                        Ver lista de aulas
                       </button>
                     )}
                   </div>

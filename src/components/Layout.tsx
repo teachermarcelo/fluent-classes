@@ -5,6 +5,7 @@ import {
   Bot,
   Check,
   Crown,
+  Eye,
   Flame,
   GraduationCap,
   Headphones,
@@ -57,7 +58,7 @@ export function BrandLogo({
         </div>
         {!compact && (
           <div className="text-[11px] font-medium text-indigo-300/90 mt-1 leading-none whitespace-nowrap">
-            Inglês do A1 ao C2
+            Do A1 ao C2
           </div>
         )}
       </div>
@@ -66,7 +67,22 @@ export function BrandLogo({
 }
 
 export function AppLayout({ children, title, subtitle }: LayoutProps) {
-  const { route, navigate, profile, dashboard, logout } = useAuth();
+  const {
+    route,
+    navigate,
+    profile,
+    dashboard,
+    customLessons,
+    isRealAdmin,
+    viewAsStudent,
+    studentPreviewSubscribed,
+    hasFullAccess,
+    checkoutBusy,
+    setViewAsStudent,
+    setStudentPreviewSubscribed,
+    startDirectCheckout,
+    logout,
+  } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -85,14 +101,17 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (q.length < 2) return [];
-    return ALL_LESSONS_LIST.filter(
-      (l) =>
-        l.title.toLowerCase().includes(q) ||
-        l.grammarTopic.toLowerCase().includes(q) ||
-        l.cefr.toLowerCase().includes(q) ||
-        l.focusVocab.some((v) => v[0].toLowerCase().includes(q) || v[1].toLowerCase().includes(q))
-    ).slice(0, 7);
-  }, [searchQuery]);
+    const combined = [...ALL_LESSONS_LIST, ...customLessons];
+    return combined
+      .filter(
+        (l) =>
+          l.title.toLowerCase().includes(q) ||
+          l.grammarTopic.toLowerCase().includes(q) ||
+          l.cefr.toLowerCase().includes(q) ||
+          l.focusVocab.some((v) => v[0].toLowerCase().includes(q) || v[1].toLowerCase().includes(q))
+      )
+      .slice(0, 8);
+  }, [searchQuery, customLessons]);
 
   const navItems = [
     { path: '/dashboard', label: 'Dashboard', icon: Home },
@@ -108,11 +127,6 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
     { path: '/ai-assistant', label: 'Assistente IA', icon: Bot },
     { path: '/settings', label: 'Configurações', icon: Settings },
   ];
-
-  const isSubscribed =
-    dashboard?.subscription?.status === 'active' ||
-    dashboard?.subscription?.status === 'authorized' ||
-    profile?.role === 'admin';
 
   const handleNav = (path: string) => {
     navigate(path);
@@ -144,14 +158,15 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
       <div className="flex-1 overflow-y-auto px-3 py-3.5 space-y-1">
         {navItems.map((item) => {
           const Icon = item.icon;
+          const cleanRoute = route.split('?')[0];
           const active =
-            route === item.path ||
-            (item.path === '/course/english-master-journey' && route.startsWith('/course/english-master-journey')) ||
-            (item.path === '/courses' && route === '/courses') ||
+            cleanRoute === item.path ||
+            (item.path === '/course/english-master-journey' && cleanRoute.startsWith('/course/english-master-journey')) ||
+            (item.path === '/courses' && cleanRoute === '/courses') ||
             (item.path !== '/dashboard' &&
               item.path !== '/courses' &&
               item.path !== '/course/english-master-journey' &&
-              route.startsWith(item.path));
+              cleanRoute.startsWith(item.path));
 
           return (
             <button
@@ -170,7 +185,7 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
           );
         })}
 
-        {profile?.role === 'admin' && (
+        {isRealAdmin && !viewAsStudent && (
           <button
             type="button"
             onClick={() => handleNav('/admin')}
@@ -181,27 +196,27 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
             }`}
           >
             <ShieldCheck className="w-4 h-4 shrink-0 text-cyan-400" />
-            <span className="truncate">Admin Command Center</span>
+            <span className="truncate">Painel Criador (Admin)</span>
           </button>
         )}
       </div>
 
-      {/* Bottom Plano Premium Card — Matching Reference Mockup */}
+      {/* Bottom Plano Premium Card */}
       <div className="p-3.5 pt-2">
         <div className="rounded-2xl bg-gradient-to-b from-[#231B62] to-[#161447] border border-violet-400/35 p-4 shadow-xl shadow-black/25">
           <div className="flex items-center gap-2">
             <Crown className="w-5 h-5 text-amber-400 fill-amber-400/25 shrink-0" />
             <span className="font-display font-bold text-white text-sm">
-              {isSubscribed ? 'Plano Premium Ativo' : 'Plano Premium'}
+              {hasFullAccess ? 'Plano Premium Ativo' : 'Plano Premium'}
             </span>
           </div>
 
           <ul className="mt-3 space-y-1.5 text-[12px] text-indigo-100/90">
             {[
               'Todos os níveis (A1 – C2)',
-              'Simulados de 40 questões',
+              'Certificado PDF (nota ≥ 60%)',
               'Business, Biblical & Kids',
-              'Certificados verificáveis',
+              'Aulas com vídeo, áudio e PDF',
             ].map((feat) => (
               <li key={feat} className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -212,14 +227,26 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
 
           <button
             type="button"
-            onClick={() => handleNav('/subscription')}
-            className={`mt-3.5 w-full py-2.5 px-3 rounded-xl font-display font-bold text-xs transition-all cursor-pointer shadow-md ${
-              isSubscribed
+            disabled={checkoutBusy}
+            onClick={() => {
+              setMobileOpen(false);
+              if (hasFullAccess) {
+                navigate('/subscription');
+              } else {
+                void startDirectCheckout();
+              }
+            }}
+            className={`mt-3.5 w-full py-2.5 px-3 rounded-xl font-display font-bold text-xs transition-all cursor-pointer shadow-md disabled:opacity-60 ${
+              hasFullAccess
                 ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40'
                 : 'bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-300 hover:to-yellow-300 text-[#120F33] shadow-amber-500/25'
             }`}
           >
-            {isSubscribed ? 'Gerenciar Assinatura' : 'Seja Premium • R$ 29,90'}
+            {checkoutBusy
+              ? 'Abrindo Checkout...'
+              : hasFullAccess
+                ? 'Gerenciar Assinatura'
+                : 'Assinar • R$ 29,90/mês'}
           </button>
         </div>
 
@@ -236,141 +263,194 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[#0B0D2C] text-slate-100 flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-[252px] shrink-0 sticky top-0 h-screen no-print">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex no-print">
-          <div className="w-72 max-w-[85vw] h-full">{sidebarContent}</div>
-          <div className="flex-1 bg-black/65 backdrop-blur-xs" onClick={() => setMobileOpen(false)} />
-        </div>
-      )}
-
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-[72px] px-4 sm:px-6 lg:px-7 border-b border-indigo-400/15 bg-[#0E1137]/95 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-4 no-print">
-          <div className="flex items-center gap-3 flex-1 max-w-xl min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-xl text-indigo-200 hover:bg-indigo-500/20 cursor-pointer shrink-0"
-              aria-label="Abrir menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-
-            {/* Real Instant Lesson & Vocabulary Search Bar */}
-            <div ref={searchRef} className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-indigo-300/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onFocus={() => setSearchOpen(true)}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setSearchOpen(true);
-                }}
-                placeholder="Buscar aulas, temas, vocabulário..."
-                className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#181C52] border border-indigo-400/25 focus:border-violet-400 focus:outline-none text-sm text-white placeholder:text-indigo-300/65 transition-colors"
-              />
-              {searchOpen && searchQuery.trim().length >= 2 && (
-                <div className="absolute left-0 right-0 top-12 rounded-2xl bg-[#141848] border border-indigo-400/30 shadow-2xl overflow-hidden z-50">
-                  {searchResults.length === 0 ? (
-                    <div className="px-4 py-3 text-xs text-indigo-300">
-                      Nenhuma aula encontrada para "{searchQuery}".
-                    </div>
-                  ) : (
-                    <div className="divide-y divide-indigo-400/15">
-                      {searchResults.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setSearchOpen(false);
-                            setSearchQuery('');
-                            navigate(`/lesson/${item.id}`);
-                          }}
-                          className="w-full px-4 py-2.5 text-left hover:bg-violet-600/25 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-white truncate">{item.title}</div>
-                            <div className="text-[11px] text-indigo-300 truncate">{item.grammarTopic}</div>
-                          </div>
-                          <span className="text-[11px] font-mono font-bold text-amber-300 shrink-0">
-                            {item.cefr} #{item.lessonNumber}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+    <div className="min-h-screen bg-[#0B0D2C] text-slate-100 flex flex-col">
+      {/* Creator "Ver como Aluno" Preview Control Strip */}
+      {isRealAdmin && viewAsStudent && (
+        <div className="sticky top-0 z-50 bg-gradient-to-r from-cyan-600 via-indigo-600 to-violet-600 text-white px-4 py-2 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 shadow-lg no-print">
+          <div className="flex items-center gap-2">
+            <Eye className="w-4 h-4 shrink-0" />
+            <span>Modo Visualização como Aluno ativo</span>
+            <div className="inline-flex rounded-lg bg-black/25 p-0.5 ml-1">
+              <button
+                type="button"
+                onClick={() => setStudentPreviewSubscribed(false)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                  !studentPreviewSubscribed ? 'bg-amber-400 text-[#120F33]' : 'text-white/85 hover:text-white'
+                }`}
+              >
+                Aluno Gratuito (3 aulas A1)
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudentPreviewSubscribed(true)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                  studentPreviewSubscribed ? 'bg-emerald-400 text-[#120F33]' : 'text-white/85 hover:text-white'
+                }`}
+              >
+                Aluno Assinante
+              </button>
             </div>
           </div>
 
-          {dashboard && (
-            <div className="flex items-center gap-4 sm:gap-5 shrink-0">
-              {/* Streak Counter */}
+          <button
+            type="button"
+            onClick={() => setViewAsStudent(false)}
+            className="px-3 py-1 rounded-lg bg-white text-[#120F33] hover:bg-slate-100 font-bold text-[11px] cursor-pointer"
+          >
+            Voltar ao Painel Criador (Admin)
+          </button>
+        </div>
+      )}
+
+      <div className="flex-1 flex min-w-0">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block w-[252px] shrink-0 sticky top-0 h-screen no-print">
+          {sidebarContent}
+        </aside>
+
+        {/* Mobile Drawer */}
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex no-print">
+            <div className="w-72 max-w-[85vw] h-full">{sidebarContent}</div>
+            <div className="flex-1 bg-black/65 backdrop-blur-xs" onClick={() => setMobileOpen(false)} />
+          </div>
+        )}
+
+        {/* Main Content Area */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <header className="h-[72px] px-4 sm:px-6 lg:px-7 border-b border-indigo-400/15 bg-[#0E1137]/95 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-4 no-print">
+            <div className="flex items-center gap-3 flex-1 max-w-xl min-w-0">
               <button
                 type="button"
-                onClick={() => navigate('/dashboard')}
-                className="hidden sm:flex items-center gap-2 text-left cursor-pointer group"
-                title="Sua sequência diária de estudos"
+                onClick={() => setMobileOpen(true)}
+                className="lg:hidden p-2 rounded-xl text-indigo-200 hover:bg-indigo-500/20 cursor-pointer shrink-0"
+                aria-label="Abrir menu"
               >
-                <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
-                  <Flame className="w-4 h-4 text-amber-400 fill-amber-400/40" />
-                </div>
-                <div className="leading-tight">
-                  <div className="text-xs font-bold text-white tabular-nums">
-                    {dashboard.profile.streakDays} {dashboard.profile.streakDays === 1 ? 'dia' : 'dias'}
-                  </div>
-                  <div className="text-[10px] text-indigo-300">de sequência</div>
-                </div>
+                <Menu className="w-5 h-5" />
               </button>
 
-              {/* Profile Display */}
-              <button
-                type="button"
-                onClick={() => navigate('/settings')}
-                className="flex items-center gap-2.5 pl-2 pr-1 py-1 rounded-xl hover:bg-indigo-500/15 transition-colors cursor-pointer"
-              >
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 p-[2px] shrink-0">
-                  <div className="w-full h-full rounded-full bg-[#13174A] flex items-center justify-center text-xs font-bold text-white">
-                    {initials}
+              {/* Real Instant Lesson & Vocabulary Search Bar */}
+              <div ref={searchRef} className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-indigo-300/80 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onFocus={() => setSearchOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  placeholder="Buscar aulas, temas, vocabulário..."
+                  className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#181C52] border border-indigo-400/25 focus:border-violet-400 focus:outline-none text-sm text-white placeholder:text-indigo-300/65 transition-colors"
+                />
+                {searchOpen && searchQuery.trim().length >= 2 && (
+                  <div className="absolute left-0 right-0 top-12 rounded-2xl bg-[#141848] border border-indigo-400/30 shadow-2xl overflow-hidden z-50">
+                    {searchResults.length === 0 ? (
+                      <div className="px-4 py-3 text-xs text-indigo-300">
+                        Nenhuma aula encontrada para "{searchQuery}".
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-indigo-400/15">
+                        {searchResults.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setSearchOpen(false);
+                              setSearchQuery('');
+                              navigate(`/lesson/${item.id}`);
+                            }}
+                            className="w-full px-4 py-2.5 text-left hover:bg-violet-600/25 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-white truncate">{item.title}</div>
+                              <div className="text-[11px] text-indigo-300 truncate">{item.grammarTopic}</div>
+                            </div>
+                            <span className="text-[11px] font-mono font-bold text-amber-300 shrink-0">
+                              {item.cefr} #{item.lessonNumber}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div className="hidden md:block text-left leading-tight">
-                  <div className="text-sm font-bold text-white">Olá, {firstName}</div>
-                  <div className="text-[11px] text-indigo-300">
-                    {profile?.role === 'admin' ? 'Administrador' : `Aluno • Nível ${dashboard.profile.currentLevel}`}
-                  </div>
-                </div>
-              </button>
-            </div>
-          )}
-        </header>
-
-        <main className="flex-1 px-4 sm:px-6 lg:px-7 py-5 sm:py-6 max-w-[1440px] w-full mx-auto">
-          {(title || subtitle) && (
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-              <div>
-                {title && <h1 className="font-display font-bold text-xl sm:text-2xl text-white">{title}</h1>}
-                {subtitle && <p className="text-xs sm:text-sm text-indigo-300/85 mt-0.5">{subtitle}</p>}
+                )}
               </div>
-              {dashboard && (
-                <div className="text-xs font-mono text-amber-300/90 tabular-nums flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{dashboard.profile.xpPoints.toLocaleString('pt-BR')} XP acumulados</span>
-                </div>
-              )}
             </div>
-          )}
-          {children}
-        </main>
+
+            {dashboard && (
+              <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                {isRealAdmin && !viewAsStudent && (
+                  <button
+                    type="button"
+                    onClick={() => setViewAsStudent(true)}
+                    className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-semibold text-cyan-200 cursor-pointer transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Ver como Aluno</span>
+                  </button>
+                )}
+
+                {/* Streak Counter */}
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard')}
+                  className="hidden sm:flex items-center gap-2 text-left cursor-pointer group"
+                  title="Sua sequência diária de estudos"
+                >
+                  <div className="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
+                    <Flame className="w-4 h-4 text-amber-400 fill-amber-400/40" />
+                  </div>
+                  <div className="leading-tight">
+                    <div className="text-xs font-bold text-white tabular-nums">
+                      {dashboard.profile.streakDays} {dashboard.profile.streakDays === 1 ? 'dia' : 'dias'}
+                    </div>
+                    <div className="text-[10px] text-indigo-300">de sequência</div>
+                  </div>
+                </button>
+
+                {/* Profile Display */}
+                <button
+                  type="button"
+                  onClick={() => navigate('/settings')}
+                  className="flex items-center gap-2.5 pl-2 pr-1 py-1 rounded-xl hover:bg-indigo-500/15 transition-colors cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 p-[2px] shrink-0">
+                    <div className="w-full h-full rounded-full bg-[#13174A] flex items-center justify-center text-xs font-bold text-white">
+                      {initials}
+                    </div>
+                  </div>
+                  <div className="hidden md:block text-left leading-tight">
+                    <div className="text-sm font-bold text-white">Olá, {firstName}</div>
+                    <div className="text-[11px] text-indigo-300">
+                      {isRealAdmin && !viewAsStudent
+                        ? 'Criador (Admin)'
+                        : `Aluno • Nível ${dashboard.profile.currentLevel}`}
+                    </div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </header>
+
+          <main className="flex-1 px-4 sm:px-6 lg:px-7 py-5 sm:py-6 max-w-[1440px] w-full mx-auto">
+            {(title || subtitle) && (
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  {title && <h1 className="font-display font-bold text-xl sm:text-2xl text-white">{title}</h1>}
+                  {subtitle && <p className="text-xs sm:text-sm text-indigo-300/85 mt-0.5">{subtitle}</p>}
+                </div>
+                {dashboard && (
+                  <div className="text-xs font-mono text-amber-300/90 tabular-nums flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{dashboard.profile.xpPoints.toLocaleString('pt-BR')} XP acumulados</span>
+                  </div>
+                )}
+              </div>
+            )}
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );

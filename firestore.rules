@@ -141,7 +141,7 @@ service cloud.firestore {
         && data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 160
         && isValidCefr(data.cefrLevel)
         && data.workloadHours is number && data.workloadHours >= 10 && data.workloadHours <= 500
-        && data.examScore is number && data.examScore >= 80 && data.examScore <= 100
+        && data.examScore is number && data.examScore >= 60 && data.examScore <= 100
         && data.verificationCode is string && data.verificationCode == verificationCode && data.verificationCode.size() <= 48 && isValidId(data.verificationCode)
         && data.createdAt is timestamp;
     }

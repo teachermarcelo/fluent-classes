@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, KeyRound, Lock, Mail, ShieldCheck, User } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CreditCard, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/Layout';
 import { apiRequest } from '../lib/api';
@@ -27,8 +27,18 @@ function GoogleGlyph() {
   );
 }
 
-export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
+export function AuthPages({
+  mode,
+  defaultNext,
+}: {
+  mode: 'login' | 'register' | 'forgot' | 'admin';
+  defaultNext?: string;
+}) {
   const { navigate, login, register, loginWithGoogle } = useAuth();
+  const queryNext = new URLSearchParams(window.location.search).get('next');
+  const activeNext = defaultNext || queryNext;
+  const isCheckoutFlow = activeNext === 'checkout' && mode !== 'admin';
+
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,15 +52,19 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
     setInfo(null);
     setGoogleBusy(true);
     try {
-      await loginWithGoogle();
+      await loginWithGoogle(activeNext);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      if (msg.includes('popup-closed-by-user')) {
+      if (msg.includes('unauthorized-domain')) {
+        setError(
+          'O login com Google exige autorizar este domínio no Firebase Console. Use o cadastro/login por E-mail e Senha acima — funciona imediatamente!'
+        );
+      } else if (msg.includes('popup-closed-by-user')) {
         setError('A janela de login do Google foi fechada antes de concluir.');
       } else if (msg.includes('popup-blocked')) {
-        setError('O navegador bloqueou o popup do Google. Permita popups para este site e tente novamente.');
+        setError('O navegador bloqueou o popup do Google. Use o formulário de E-mail e Senha acima.');
       } else {
-        setError(msg || 'Não foi possível entrar com o Google agora. Tente novamente.');
+        setError(msg || 'Não foi possível entrar com o Google agora. Use E-mail e Senha acima.');
       }
     } finally {
       setGoogleBusy(false);
@@ -63,10 +77,15 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
     setInfo(null);
     setBusy(true);
     try {
-      if (mode === 'login') {
-        await login(email, password);
+      if (mode === 'admin') {
+        const loggedProfile = await login(email, password, null);
+        if (loggedProfile.role !== 'admin') {
+          setInfo('Você entrou como aluno e foi redirecionado para o seu painel de estudos.');
+        }
+      } else if (mode === 'login') {
+        await login(email, password, activeNext);
       } else if (mode === 'register') {
-        await register(fullName, email, password);
+        await register(fullName, email, password, activeNext);
       } else {
         const res = await apiRequest<{ message: string }>('/api/auth/forgot-password', {
           method: 'POST',
@@ -76,10 +95,19 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
         setInfo(res.message);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ocorreu um erro. Tente novamente.');
+      setError(err instanceof Error ? err.message : 'Ocorreu um erro. Verifique seus dados e tente novamente.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const switchAuthTab = (target: 'register' | 'login' | 'admin') => {
+    setError(null);
+    setInfo(null);
+    const suffix = isCheckoutFlow && target !== 'admin' ? '?next=checkout' : '';
+    if (target === 'admin') navigate('/admin-login');
+    else if (target === 'register') navigate(`/register${suffix}`);
+    else navigate(`/login${suffix}`);
   };
 
   return (
@@ -99,20 +127,86 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
         </button>
       </div>
 
-      <div className="relative z-10 flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md rounded-3xl bg-[#15184B]/95 border border-indigo-400/25 p-7 sm:p-9 shadow-2xl">
-          <div className="mb-6">
+      <div className="relative z-10 flex-1 flex items-center justify-center px-4 py-6">
+        <div className="w-full max-w-md rounded-3xl bg-[#15184B]/95 border border-indigo-400/25 p-6 sm:p-8 shadow-2xl">
+          {/* Mode Switcher Tabs: Criar Conta | Entrar | Aba Admin */}
+          {mode !== 'forgot' && (
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0B0D2C] border border-indigo-400/20 mb-6">
+              <button
+                type="button"
+                onClick={() => switchAuthTab('register')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  mode === 'register'
+                    ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow'
+                    : 'text-indigo-300 hover:text-white'
+                }`}
+              >
+                Criar Conta
+              </button>
+              <button
+                type="button"
+                onClick={() => switchAuthTab('login')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  mode === 'login'
+                    ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow'
+                    : 'text-indigo-300 hover:text-white'
+                }`}
+              >
+                Entrar
+              </button>
+              <button
+                type="button"
+                onClick={() => switchAuthTab('admin')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  mode === 'admin'
+                    ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
+                    : 'text-indigo-300 hover:text-cyan-200'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </button>
+            </div>
+          )}
+
+          <div className="mb-5">
             <h1 className="font-display font-extrabold text-2xl text-white">
               {mode === 'login' && 'Entrar na sua escola'}
-              {mode === 'register' && 'Criar sua conta gratuita'}
+              {mode === 'register' && 'Criar sua conta por e-mail'}
               {mode === 'forgot' && 'Recuperar acesso'}
+              {mode === 'admin' && 'Painel do Criador (Admin)'}
             </h1>
             <p className="text-sm text-indigo-200/80 mt-1.5">
-              {mode === 'login' && 'Retome suas aulas com progresso sincronizado no Firebase.'}
-              {mode === 'register' && 'Comece sua jornada do A1 ao C2 com salvamento na nuvem Firebase.'}
-              {mode === 'forgot' && 'Informe seu e-mail cadastrado ou entre direto com sua conta Google.'}
+              {mode === 'login' && 'Acesse suas aulas, progresso e certificados com e-mail e senha.'}
+              {mode === 'register' &&
+                (isCheckoutFlow
+                  ? 'Crie sua conta em segundos para ir direto ao checkout seguro do Mercado Pago (R$ 29,90/mês).'
+                  : 'Cadastre-se gratuitamente com seu e-mail e teste as 3 primeiras aulas do Nível A1 agora mesmo.')}
+              {mode === 'forgot' && 'Informe seu e-mail cadastrado para receber instruções de recuperação.'}
+              {mode === 'admin' &&
+                'Acesso restrito ao criador do curso para gerenciar aulas, criação em massa, alunos e pagamentos.'}
             </p>
           </div>
+
+          {mode === 'register' && !isCheckoutFlow && (
+            <div className="mb-5 rounded-xl bg-emerald-500/12 border border-emerald-400/30 px-3.5 py-2.5 text-xs text-emerald-200 flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span>
+                <strong>Amostra grátis liberada:</strong> você testa as <strong>3 primeiras aulas do Nível A1</strong>{' '}
+                sem cartão e assina por <strong>R$ 29,90/mês</strong> quando quiser liberar tudo.
+              </span>
+            </div>
+          )}
+
+          {isCheckoutFlow && mode !== 'forgot' && (
+            <div className="mb-5 rounded-xl bg-amber-400/15 border border-amber-400/35 px-3.5 py-2.5 text-xs text-amber-100 flex items-start gap-2">
+              <CreditCard className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+              <span>
+                Após entrar ou criar sua conta, você será direcionado <strong>automaticamente ao Checkout</strong> do
+                Plano Mensal (R$ 29,90/mês).
+              </span>
+            </div>
+          )}
 
           {error && (
             <div className="mb-5 rounded-xl bg-rose-500/15 border border-rose-400/35 px-4 py-3 text-sm text-rose-100">
@@ -125,37 +219,7 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
             </div>
           )}
 
-          {mode !== 'forgot' && (
-            <div className="mb-6 space-y-3">
-              <button
-                type="button"
-                disabled={googleBusy || busy}
-                onClick={handleGoogleAuth}
-                className="w-full py-3.5 px-4 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-900 font-bold text-sm flex items-center justify-center gap-3 shadow-lg transition-colors cursor-pointer"
-              >
-                <GoogleGlyph />
-                <span>
-                  {googleBusy
-                    ? 'Conectando com Google...'
-                    : mode === 'register'
-                      ? 'Criar conta com Google (Firebase)'
-                      : 'Continuar com Google (Firebase)'}
-                </span>
-              </button>
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-emerald-300">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Progresso, flashcards e certificados salvos no Cloud Firestore</span>
-              </div>
-              <div className="flex items-center gap-3 pt-2">
-                <div className="h-px flex-1 bg-indigo-400/20" />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300/70">
-                  ou com e-mail e senha
-                </span>
-                <div className="h-px flex-1 bg-indigo-400/20" />
-              </div>
-            </div>
-          )}
-
+          {/* Primary Email & Password Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <div>
@@ -175,7 +239,9 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-indigo-100 mb-1.5">E-mail</label>
+              <label className="block text-xs font-semibold text-indigo-100 mb-1.5">
+                {mode === 'admin' ? 'E-mail do Criador' : 'E-mail'}
+              </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-indigo-300/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -183,7 +249,7 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="voce@exemplo.com.br"
+                  placeholder={mode === 'admin' ? 'seu-email-admin@dominio.com' : 'voce@exemplo.com.br'}
                   className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#0B0D2C] border border-indigo-400/30 focus:border-violet-400 focus:outline-none text-sm text-white"
                 />
               </div>
@@ -211,7 +277,7 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
                     minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder={mode === 'admin' ? 'Digite sua senha de acesso' : 'Mínimo 6 caracteres'}
                     className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#0B0D2C] border border-indigo-400/30 focus:border-violet-400 focus:outline-none text-sm text-white"
                   />
                 </div>
@@ -221,59 +287,64 @@ export function AuthPages({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
             <button
               type="submit"
               disabled={busy || googleBusy}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:brightness-110 disabled:opacity-60 text-white font-bold text-sm transition-all cursor-pointer shadow-lg shadow-violet-900/40"
+              className={`w-full py-3.5 rounded-xl font-bold text-sm transition-all cursor-pointer shadow-lg disabled:opacity-60 ${
+                mode === 'admin'
+                  ? 'bg-gradient-to-r from-cyan-500 to-violet-600 hover:brightness-110 text-white shadow-cyan-900/35'
+                  : isCheckoutFlow
+                    ? 'bg-gradient-to-r from-amber-400 to-yellow-400 hover:brightness-105 text-[#140F33] shadow-amber-500/25'
+                    : 'bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:brightness-110 text-white shadow-violet-900/40'
+              }`}
             >
               {busy
                 ? 'Processando...'
-                : mode === 'login'
-                  ? 'Entrar com E-mail'
+                : mode === 'admin'
+                  ? 'Entrar no Painel Criador'
                   : mode === 'register'
-                    ? 'Criar Conta com E-mail'
-                    : 'Enviar Instruções'}
+                    ? isCheckoutFlow
+                      ? 'Criar Conta e Ir para Checkout →'
+                      : 'Criar Conta Grátis (3 Aulas A1)'
+                    : mode === 'login'
+                      ? isCheckoutFlow
+                        ? 'Entrar e Ir para Checkout →'
+                        : 'Entrar com E-mail'
+                      : 'Enviar Instruções'}
             </button>
           </form>
 
-          {mode === 'login' && (
-            <div className="mt-5 pt-5 border-t border-indigo-400/20">
+          {/* Secondary Google Auth Option (non-admin only) */}
+          {(mode === 'login' || mode === 'register') && (
+            <div className="mt-5 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1 bg-indigo-400/20" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300/70">
+                  ou acesse com Google
+                </span>
+                <div className="h-px flex-1 bg-indigo-400/20" />
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  setEmail('admin@fluentimmersion.com.br');
-                  setPassword('Admin@Fluent2026');
-                }}
-                className="w-full py-2.5 px-3 rounded-xl bg-[#0B0D2C]/80 hover:bg-[#0B0D2C] border border-indigo-400/25 text-xs text-indigo-200 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                disabled={googleBusy || busy}
+                onClick={handleGoogleAuth}
+                className="w-full py-3 px-4 rounded-xl bg-white/95 hover:bg-white disabled:opacity-60 text-slate-900 font-semibold text-sm flex items-center justify-center gap-2.5 shadow transition-colors cursor-pointer"
               >
-                <KeyRound className="w-3.5 h-3.5 text-amber-300" />
-                <span>Preencher credenciais do Admin Command Center</span>
+                <GoogleGlyph />
+                <span>{googleBusy ? 'Conectando...' : 'Continuar com Google'}</span>
               </button>
             </div>
           )}
 
-          <div className="mt-6 text-center text-xs text-indigo-200/80">
-            {mode === 'login' ? (
-              <>
-                Ainda não tem conta?{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate('/register')}
-                  className="text-amber-300 font-semibold hover:text-amber-200 cursor-pointer"
-                >
-                  Criar conta agora
-                </button>
-              </>
-            ) : (
-              <>
-                Já possui conta?{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate('/login')}
-                  className="text-amber-300 font-semibold hover:text-amber-200 cursor-pointer"
-                >
-                  Fazer login
-                </button>
-              </>
-            )}
-          </div>
+          {mode === 'forgot' && (
+            <div className="mt-6 text-center text-xs text-indigo-200/80">
+              Lembrou sua senha?{' '}
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="text-amber-300 font-semibold hover:text-amber-200 cursor-pointer"
+              >
+                Voltar ao login
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
