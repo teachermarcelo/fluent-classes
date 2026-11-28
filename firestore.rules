@@ -1,0 +1,356 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net — default deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HARDENED PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'marcellospropaganda@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidCefr(val) {
+      return val is string && val.size() >= 2 && val.size() <= 4 && val in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+    }
+
+    function isValidLessonCefr(val) {
+      return val is string && val.size() >= 2 && val.size() <= 6 && val in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'SPEC', 'KIDS'];
+    }
+
+    // =========================================================================
+    // VALIDATION BLUEPRINTS (Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullName', 'role', 'status',
+          'currentLevel', 'unlockedLevels', 'xpPoints',
+          'streakDays', 'weeklyGoalMinutes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'role', 'status',
+          'currentLevel', 'unlockedLevels', 'placementLevel',
+          'xpPoints', 'streakDays', 'weeklyGoalMinutes', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.role is string && data.role in ['student', 'guardian', 'admin']
+        && data.status is string && data.status in ['active', 'suspended']
+        && isValidCefr(data.currentLevel)
+        && data.unlockedLevels is list && data.unlockedLevels.size() >= 1 && data.unlockedLevels.size() <= 6
+        && data.unlockedLevels[0] is string
+        && data.unlockedLevels.hasOnly(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'])
+        && (!('placementLevel' in data) || (data.placementLevel is string && data.placementLevel.size() <= 10))
+        && data.xpPoints is number && data.xpPoints >= 0 && data.xpPoints <= 10000000
+        && data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 10000
+        && data.weeklyGoalMinutes is number && data.weeklyGoalMinutes >= 15 && data.weeklyGoalMinutes <= 1200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLessonProgress(data, userId, lessonId) {
+      return data.keys().hasAll([
+          'userId', 'lessonId', 'completedSteps', 'currentStep',
+          'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'lessonId', 'completedSteps', 'currentStep',
+          'quizScore', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.lessonId is string && data.lessonId == lessonId && isValidId(data.lessonId)
+        && data.completedSteps is list && data.completedSteps.size() <= 15
+        && (data.completedSteps.size() == 0 || data.completedSteps[0] is number)
+        && data.currentStep is number && data.currentStep >= 1 && data.currentStep <= 15
+        && (!('quizScore' in data) || (data.quizScore is number && data.quizScore >= 0 && data.quizScore <= 100))
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVocabProgress(data, userId, vocabId) {
+      return data.keys().hasAll([
+          'userId', 'vocabId', 'word', 'translationPt', 'cefr',
+          'status', 'easeFactor', 'intervalDays', 'repetitions',
+          'nextReviewAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'vocabId', 'word', 'translationPt', 'cefr',
+          'status', 'easeFactor', 'intervalDays', 'repetitions',
+          'nextReviewAt', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.vocabId is string && data.vocabId == vocabId && isValidId(data.vocabId)
+        && data.word is string && data.word.size() >= 1 && data.word.size() <= 100
+        && data.translationPt is string && data.translationPt.size() <= 160
+        && isValidLessonCefr(data.cefr)
+        && data.status is string && data.status in ['new', 'learning', 'mastered']
+        && data.easeFactor is number && data.easeFactor >= 1.3 && data.easeFactor <= 4.0
+        && data.intervalDays is number && data.intervalDays >= 0 && data.intervalDays <= 3650
+        && data.repetitions is number && data.repetitions >= 0 && data.repetitions <= 1000
+        && data.nextReviewAt is string && data.nextReviewAt.size() >= 10 && data.nextReviewAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCertificate(data, verificationCode) {
+      return data.keys().hasAll([
+          'userId', 'studentName', 'courseName', 'cefrLevel',
+          'workloadHours', 'examScore', 'verificationCode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'studentName', 'courseName', 'cefrLevel',
+          'workloadHours', 'examScore', 'verificationCode', 'createdAt'
+        ])
+        && data.userId is string && isValidId(data.userId)
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120
+        && data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 160
+        && isValidCefr(data.cefrLevel)
+        && data.workloadHours is number && data.workloadHours >= 10 && data.workloadHours <= 500
+        && data.examScore is number && data.examScore >= 80 && data.examScore <= 100
+        && data.verificationCode is string && data.verificationCode == verificationCode && data.verificationCode.size() <= 48 && isValidId(data.verificationCode)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomLesson(data, lessonId) {
+      return data.keys().hasAll([
+          'lessonId', 'courseId', 'cefr', 'title',
+          'grammarTopic', 'isPublished', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'lessonId', 'courseId', 'cefr', 'title',
+          'grammarTopic', 'isPublished', 'createdAt', 'updatedAt'
+        ])
+        && data.lessonId is string && data.lessonId == lessonId && isValidId(data.lessonId)
+        && data.courseId is string && data.courseId.size() >= 2 && data.courseId.size() <= 64
+        && isValidLessonCefr(data.cefr)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.grammarTopic is string && data.grammarTopic.size() >= 2 && data.grammarTopic.size() <= 160
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid == adminUid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // 1. USERS COLLECTION (PII ISOLATED)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == 'student' && incoming().status == 'active' && incoming().email == request.auth.token.email)
+          || isAdmin()
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && existing().status == 'active'
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'currentLevel', 'unlockedLevels', 'placementLevel',
+              'xpPoints', 'streakDays', 'weeklyGoalMinutes', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // -----------------------------------------------------------------------
+      // 1A. LESSON PROGRESS SUBCOLLECTION (Master Gate on parent /users/{userId})
+      // -----------------------------------------------------------------------
+      match /lessonProgress/{lessonId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(lessonId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isValidLessonProgress(incoming(), userId, lessonId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isValidLessonProgress(incoming(), userId, lessonId)
+          && incoming().userId == existing().userId
+          && incoming().lessonId == existing().lessonId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && existing().completed == false
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'completedSteps', 'currentStep', 'quizScore', 'completed', 'updatedAt'
+              ])
+            )
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(lessonId) && isAdmin();
+      }
+
+      // -----------------------------------------------------------------------
+      // 1B. VOCABULARY PROGRESS SUBCOLLECTION (SM-2 SRS)
+      // -----------------------------------------------------------------------
+      match /vocabProgress/{vocabId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(vocabId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(vocabId)
+          && isValidVocabProgress(incoming(), userId, vocabId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(vocabId)
+          && isValidVocabProgress(incoming(), userId, vocabId)
+          && incoming().userId == existing().userId
+          && incoming().vocabId == existing().vocabId
+          && incoming().word == existing().word
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'easeFactor', 'intervalDays', 'repetitions', 'nextReviewAt', 'updatedAt'
+              ])
+            )
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(vocabId) && isAdmin();
+      }
+    }
+
+    // =========================================================================
+    // 2. CERTIFICATES COLLECTION (Public get by exact verification code)
+    // =========================================================================
+    match /certificates/{verificationCode} {
+      allow get: if isValidId(verificationCode);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(verificationCode)
+        && isValidCertificate(incoming(), verificationCode)
+        && incoming().createdAt == request.time
+        && (incoming().userId == request.auth.uid || isAdmin())
+        && exists(/databases/$(database)/documents/users/$(incoming().userId));
+
+      allow update: if isValidId(verificationCode)
+        && isValidCertificate(incoming(), verificationCode)
+        && incoming().createdAt == existing().createdAt
+        && isAdmin();
+
+      allow delete: if isValidId(verificationCode) && isAdmin();
+    }
+
+    // =========================================================================
+    // 3. CUSTOM LESSONS COLLECTION (Admin authored, published readable)
+    // =========================================================================
+    match /customLessons/{lessonId} {
+      allow get: if isValidId(lessonId) && (resource.data.isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true;
+
+      allow create: if isValidId(lessonId)
+        && isValidCustomLesson(incoming(), lessonId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidId(lessonId)
+        && isValidCustomLesson(incoming(), lessonId)
+        && incoming().lessonId == existing().lessonId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow delete: if isValidId(lessonId) && isAdmin();
+    }
+
+    // =========================================================================
+    // 4. ADMINS COLLECTION (Trusted allowlist managed by bootstrap admin)
+    // =========================================================================
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if false;
+
+      allow create: if isValidId(adminUid)
+        && isValidAdminRecord(incoming(), adminUid)
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isBootstrapAdmin();
+    }
+  }
+}

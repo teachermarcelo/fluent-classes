@@ -1,0 +1,6 @@
+{
+  "name": "Fluent Immersion",
+  "description": "Plataforma SaaS completa de aprendizagem autodidata de inglês do A1 ao C2 com especializações em Business English, Biblical English e Kids English.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
