@@ -1,0 +1,1684 @@
+CURSO DE INGLES A1 — 60 LESSONS
+Formato de insercao de lessons | Conteudo em ingles com apoio em portugues
+Observacao: os links de VIDEO sao URLs de pesquisa do YouTube por tema, para selecionar o video mais adequado.
+====================================================================================================
+
+[A1 | Jornada]
+Titulo: Greetings and Introductions
+Modulo: 1
+Tema: Cumprimentos e apresentações
+Objetivos: Cumprimentar pessoas; apresentar-se e perguntar o nome de alguém.
+Video: https://www.youtube.com/results?search_query=English+A1+Greetings+and+Introductions+lesson
+TituloLeitura: Greetings and Introductions
+Reading: Good morning, my name is Ana. What is your name?
+Traducao: Bom dia, meu nome é Ana. Qual é o seu nome?
+Listening: Receptionist: Hello! What is your name? Ana: My name is Ana. Nice to meet you.
+Speaking:
+Hello! My name is Ana. | Olá! Meu nome é Ana. | Pronuncie hello com clareza.
+Nice to meet you. | Prazer em conhecer você. | Use entonação amigável.
+Writing: Escreva uma apresentação de três frases em inglês.
+ModeloEscrita: Hello! My name is Ana. I am from Brazil. Nice to meet you.
+Grammar: Verb to Be – Affirmative
+Formula: Subject + am/is/are + complement
+Explicacao: Usamos o verbo to be para dizer nome, origem, profissão e outras informações básicas.
+Vocabulary:
+name | nome | /neɪm/ | noun | My name is Lucas.
+hello | olá | /həˈloʊ/ | interjection | Hello, Maria!
+meet | conhecer | /miːt/ | verb | Nice to meet you.
+Exercises:
+Qual frase apresenta alguém corretamente? | My name Ana ; My name is Ana ; I Ana name | My name is Ana | Usamos is para acompanhar my name.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: The English Alphabet
+Modulo: 1
+Tema: Alfabeto em inglês
+Objetivos: Reconhecer as letras; soletrar palavras simples.
+Video: https://www.youtube.com/results?search_query=English+A1+The+English+Alphabet+lesson
+TituloLeitura: The English Alphabet
+Reading: The word CAT has three letters: C, A, and T.
+Traducao: A palavra CAT tem três letras: C, A e T.
+Listening: Teacher: How do you spell cat? Student: C-A-T.
+Speaking:
+How do you spell your name? | Como se soletra seu nome? | Pronuncie cada letra separadamente.
+It's M-A-R-I-A. | É M-A-R-I-A. | Faça pausas curtas entre as letras.
+Writing: Soletre seu primeiro nome em inglês.
+ModeloEscrita: My name is Lucas. L-U-C-A-S.
+Grammar: Alphabet and Spelling
+Formula: Letter names + spelling
+Explicacao: Em inglês, usamos os nomes das letras para soletrar nomes, cidades e palavras.
+Vocabulary:
+letter | letra | /ˈlet̬.ər/ | noun | What is this letter?
+spell | soletrar | /spel/ | verb | Can you spell your name?
+word | palavra | /wɝːd/ | noun | This is a short word.
+Exercises:
+Como perguntamos como uma palavra é soletrada? | What is your age? ; How do you spell it? ; Where are you? | How do you spell it? | Essa pergunta solicita a soletração.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Spelling Names
+Modulo: 1
+Tema: Soletrando nomes
+Objetivos: Perguntar e informar como se escreve um nome; confirmar letras.
+Video: https://www.youtube.com/results?search_query=English+A1+Spelling+Names+lesson
+TituloLeitura: Spelling Names
+Reading: My name is Peter. That's P-E-T-E-R.
+Traducao: Meu nome é Peter. É P-E-T-E-R.
+Listening: Clerk: Could you spell your last name? Peter: Sure. P-A-R-K-E-R.
+Speaking:
+Could you spell your last name? | Você poderia soletrar seu sobrenome? | Faça a pergunta de forma educada.
+It's spelled S-I-L-V-A. | Soletra-se S-I-L-V-A. | Pronuncie as letras com calma.
+Writing: Escreva um diálogo curto em que duas pessoas soletram seus sobrenomes.
+ModeloEscrita: A: How do you spell your name? B: M-A-R-I-A.
+Grammar: Questions with How
+Formula: How + do + subject + verb?
+Explicacao: Usamos How do you spell...? para pedir que alguém soletre uma palavra ou nome.
+Vocabulary:
+first name | primeiro nome | /ˌfɝːst ˈneɪm/ | noun | My first name is Ana.
+last name | sobrenome | /ˌlæst ˈneɪm/ | noun | My last name is Costa.
+sure | claro | /ʃʊr/ | expression | Sure, no problem.
+Exercises:
+Qual pergunta solicita o sobrenome soletrado? | What is your last name? ; Can you spell your last name? ; How old are you? | Can you spell your last name? | Spell significa soletrar.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Personal Information
+Modulo: 1
+Tema: Informações pessoais
+Objetivos: Informar idade, telefone e cidade; perguntar dados básicos.
+Video: https://www.youtube.com/results?search_query=English+A1+Personal+Information+lesson
+TituloLeitura: Personal Information
+Reading: Lucas is 25 years old. He lives in Curitiba and his phone number is 555-0198.
+Traducao: Lucas tem 25 anos. Ele mora em Curitiba e seu telefone é 555-0198.
+Listening: Agent: Where do you live? Lucas: I live in Curitiba. Agent: How old are you? Lucas: I'm 25.
+Speaking:
+I am 25 years old. | Tenho 25 anos. | Em inglês, use am com I.
+Where do you live? | Onde você mora? | Dê ênfase em where.
+Writing: Escreva cinco informações básicas sobre você em inglês.
+ModeloEscrita: My name is Ana. I am 30 years old. I live in Brazil.
+Grammar: Wh- Questions and To Be
+Formula: Wh-word + am/is/are + subject?
+Explicacao: Perguntas com what, where e how ajudam a obter informações pessoais.
+Vocabulary:
+age | idade | /eɪdʒ/ | noun | What is your age?
+address | endereço | /ˈæd.res/ | noun | What is your address?
+phone number | número de telefone | /ˈfoʊn ˌnʌm.bɚ/ | noun | This is my phone number.
+Exercises:
+Como dizer 'Eu tenho 25 anos' em inglês? | I have 25 years ; I am 25 years old ; I has 25 | I am 25 years old | Em inglês, a idade é expressa com o verbo to be.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Numbers 0–100
+Modulo: 1
+Tema: Números de 0 a 100
+Objetivos: Dizer números; informar idade, preços e telefone.
+Video: https://www.youtube.com/results?search_query=English+A1+Numbers+0%E2%80%93100+lesson
+TituloLeitura: Numbers 0–100
+Reading: The coffee costs fifteen dollars. The table number is twenty-two.
+Traducao: O café custa quinze dólares. O número da mesa é vinte e dois.
+Listening: Cashier: That's eighteen dollars. Customer: Here you are.
+Speaking:
+How much is it? | Quanto custa? | Suba levemente a entonação.
+It's twenty-five. | São vinte e cinco. | Pronuncie twenty com duas sílabas claras.
+Writing: Escreva por extenso cinco números importantes para você.
+ModeloEscrita: My phone number is nine, eight, seven, six, five, four.
+Grammar: Numbers and Prices
+Formula: Number + noun / It is + number
+Explicacao: Os números aparecem em preços, telefones, idades e endereços.
+Vocabulary:
+thirteen | treze | /ˌθɝːˈtiːn/ | number | I am thirteen years old.
+fifteen | quinze | /ˌfɪfˈtiːn/ | number | It costs fifteen dollars.
+twenty | vinte | /ˈtwen.ti/ | number | The class starts at twenty past nine.
+Exercises:
+Qual número corresponde a 'forty'? | 14 ; 40 ; 4 | 40 | Forty significa quarenta.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Days of the Week
+Modulo: 1
+Tema: Dias da semana
+Objetivos: Nomear os dias; falar sobre compromissos simples.
+Video: https://www.youtube.com/results?search_query=English+A1+Days+of+the+Week+lesson
+TituloLeitura: Days of the Week
+Reading: I have English classes on Mondays and Wednesdays. My favorite day is Saturday.
+Traducao: Tenho aulas de inglês às segundas e quartas. Meu dia favorito é sábado.
+Listening: Teacher: When is your class? Student: It's on Friday.
+Speaking:
+Today is Monday. | Hoje é segunda-feira. | Acentue o nome do dia.
+See you on Friday! | Até sexta-feira! | Pronuncie Friday com clareza.
+Writing: Escreva sua programação semanal usando três dias da semana.
+ModeloEscrita: I study English on Monday and Wednesday.
+Grammar: Prepositions of Time – On
+Formula: on + day
+Explicacao: Usamos on antes dos dias da semana para indicar quando algo acontece.
+Vocabulary:
+Monday | segunda-feira | /ˈmʌn.deɪ/ | noun | I work on Monday.
+weekend | fim de semana | /ˌwiːkˈend/ | noun | I relax on the weekend.
+Wednesday | quarta-feira | /ˈwenz.deɪ/ | noun | The meeting is on Wednesday.
+Exercises:
+Qual preposição usamos antes de um dia da semana? | in ; on ; at | on | Usamos on com dias.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Months and Dates
+Modulo: 1
+Tema: Meses e datas
+Objetivos: Nomear os meses; perguntar e dizer datas de aniversário.
+Video: https://www.youtube.com/results?search_query=English+A1+Months+and+Dates+lesson
+TituloLeitura: Months and Dates
+Reading: My birthday is in October. The school year starts in February.
+Traducao: Meu aniversário é em outubro. O ano letivo começa em fevereiro.
+Listening: A: When is your birthday? B: It's in July, on the tenth.
+Speaking:
+My birthday is in May. | Meu aniversário é em maio. | Use in antes do mês.
+What is today's date? | Qual é a data de hoje? | Pronuncie date como /deɪt/.
+Writing: Escreva sua data de nascimento em inglês.
+ModeloEscrita: My birthday is on August 12th.
+Grammar: Prepositions in and on – Dates
+Formula: in + month; on + specific date
+Explicacao: Usamos in com meses e on com datas específicas.
+Vocabulary:
+January | janeiro | /ˈdʒæn.ju.er.i/ | noun | January is the first month.
+birthday | aniversário | /ˈbɝːθ.deɪ/ | noun | My birthday is in June.
+date | data | /deɪt/ | noun | What is the date today?
+Exercises:
+Qual frase está correta? | My birthday is on June ; My birthday is in June ; My birthday at June | My birthday is in June | Usamos in antes de meses.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Countries and Nationalities
+Modulo: 1
+Tema: Países e nacionalidades
+Objetivos: Dizer de onde é; identificar países e nacionalidades.
+Video: https://www.youtube.com/results?search_query=English+A1+Countries+and+Nationalities+lesson
+TituloLeitura: Countries and Nationalities
+Reading: Maria is from Brazil. She is Brazilian. Her friend is from Canada and is Canadian.
+Traducao: Maria é do Brasil. Ela é brasileira. Sua amiga é do Canadá e é canadense.
+Listening: A: Where are you from? B: I'm from Brazil. A: Are you Brazilian? B: Yes, I am.
+Speaking:
+I'm from Brazil. | Sou do Brasil. | Não confunda from com for.
+I'm Brazilian. | Sou brasileiro(a). | Pronuncie o final de Brazilian.
+Writing: Escreva três frases sobre país e nacionalidade.
+ModeloEscrita: I am from Brazil. I am Brazilian.
+Grammar: To Be and From
+Formula: Subject + be + from + country
+Explicacao: Usamos be from para origem e a nacionalidade como adjetivo.
+Vocabulary:
+country | país | /ˈkʌn.tri/ | noun | Brazil is a country.
+Brazilian | brasileiro(a) | /brəˈzɪl.jən/ | adjective | She is Brazilian.
+from | de | /frʌm/ | preposition | I am from Brazil.
+Exercises:
+Como dizer 'Eu sou do Brasil'? | I am Brazil ; I am from Brazil ; I from Brazilian | I am from Brazil | A expressão de origem é be from.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Small Talk
+Modulo: 1
+Tema: Conversa informal
+Objetivos: Iniciar conversas simples; perguntar como alguém está.
+Video: https://www.youtube.com/results?search_query=English+A1+Small+Talk+lesson
+TituloLeitura: Small Talk
+Reading: Hi, Julia! How are you today? I'm fine, thanks. How about you?
+Traducao: Oi, Julia! Como você está hoje? Estou bem, obrigada. E você?
+Listening: A: How are you? B: I'm great, thanks. And you? A: I'm fine.
+Speaking:
+How are you doing? | Como você está? | Use tom natural e amigável.
+I'm pretty good, thanks. | Estou muito bem, obrigado(a). | Ligue as palavras suavemente.
+Writing: Crie uma conversa de quatro falas para encontrar um colega.
+ModeloEscrita: A: Hi! How are you? B: I'm fine, thanks. And you?
+Grammar: Short Answers and Greetings
+Formula: How are you? – I'm fine, thanks.
+Explicacao: Small talk é uma conversa breve e informal usada para iniciar uma interação.
+Vocabulary:
+fine | bem | /faɪn/ | adjective | I'm fine, thank you.
+great | ótimo(a) | /ɡreɪt/ | adjective | I'm great today.
+thanks | obrigado(a) | /θæŋks/ | expression | Thanks for asking.
+Exercises:
+Qual resposta combina com 'How are you?' | I'm fine, thanks ; I'm 25 ; It's Monday | I'm fine, thanks | Essa é uma resposta comum sobre como alguém está.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Verb To Be – Affirmative
+Modulo: 1
+Tema: Verbo to be – afirmativa
+Objetivos: Usar am, is e are em frases afirmativas; descrever pessoas e coisas.
+Video: https://www.youtube.com/results?search_query=English+A1+Verb+To+Be+%E2%80%93+Affirmative+lesson
+TituloLeitura: Verb To Be – Affirmative
+Reading: I am a student. My teacher is kind. We are in the classroom.
+Traducao: Eu sou estudante. Meu professor é gentil. Estamos na sala de aula.
+Listening: A: Are you a student? B: Yes, I am. A: Is your teacher friendly? B: Yes, she is.
+Speaking:
+I am ready. | Estou pronto(a). | Contraia para I'm em conversas.
+They are at home. | Eles estão em casa. | Acentue are levemente.
+Writing: Escreva cinco frases usando am, is e are.
+ModeloEscrita: I am Brazilian. She is my sister. They are friends.
+Grammar: Verb To Be – Affirmative
+Formula: I am; he/she/it is; you/we/they are
+Explicacao: O verbo to be pode indicar identidade, estado, origem e localização.
+Vocabulary:
+student | estudante | /ˈstuː.dənt/ | noun | I am a student.
+friendly | amigável | /ˈfrend.li/ | adjective | My teacher is friendly.
+classroom | sala de aula | /ˈklæs.ruːm/ | noun | We are in the classroom.
+Exercises:
+Complete: She ___ my friend. | am ; is ; are | is | She combina com is.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Family Members
+Modulo: 2
+Tema: Família
+Objetivos: Identificar familiares; falar sobre membros da família.
+Video: https://www.youtube.com/results?search_query=English+A1+Family+Members+lesson
+TituloLeitura: Family Members
+Reading: This is my family. My mother is a teacher, and my father is a cook.
+Traducao: Esta é minha família. Minha mãe é professora e meu pai é cozinheiro.
+Listening: A: Who is she? B: She is my sister. A: What is her name? B: Her name is Julia.
+Speaking:
+This is my mother. | Esta é minha mãe. | Aponte ou mostre uma foto.
+I have two brothers. | Tenho dois irmãos. | Acentue two.
+Writing: Descreva sua família em quatro frases.
+ModeloEscrita: This is my family. I have one sister and two brothers.
+Grammar: Possessive Adjectives
+Formula: my/your/his/her/our/their + noun
+Explicacao: Usamos adjetivos possessivos antes de substantivos para indicar a quem algo pertence.
+Vocabulary:
+mother | mãe | /ˈmʌð.ər/ | noun | My mother is kind.
+brother | irmão | /ˈbrʌð.ər/ | noun | My brother is tall.
+parents | pais | /ˈper.ənts/ | noun | My parents live here.
+Exercises:
+Como dizer 'minha irmã'? | I sister ; my sister ; me sister | my sister | My é o possessivo usado antes do substantivo.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Describing People
+Modulo: 2
+Tema: Descrevendo pessoas
+Objetivos: Descrever aparência básica; usar adjetivos simples.
+Video: https://www.youtube.com/results?search_query=English+A1+Describing+People+lesson
+TituloLeitura: Describing People
+Reading: My friend is tall and friendly. She has long hair and brown eyes.
+Traducao: Minha amiga é alta e amigável. Ela tem cabelo comprido e olhos castanhos.
+Listening: A: What does your brother look like? B: He is short and has black hair.
+Speaking:
+He is tall. | Ele é alto. | Pronuncie tall com som final claro.
+She has long hair. | Ela tem cabelo comprido. | Ligue has a long.
+Writing: Descreva uma pessoa conhecida em três frases.
+ModeloEscrita: My friend is short. She has long, black hair.
+Grammar: Adjectives and Have/Has
+Formula: Subject + be + adjective; subject + have/has + noun
+Explicacao: Usamos be com adjetivos e have/has para falar de características físicas.
+Vocabulary:
+tall | alto(a) | /tɔːl/ | adjective | My father is tall.
+short | baixo(a)/curto(a) | /ʃɔːrt/ | adjective | She is short.
+hair | cabelo | /her/ | noun | He has brown hair.
+Exercises:
+Qual frase está correta? | She have blue eyes ; She has blue eyes ; She is blue eyes | She has blue eyes | Com she usamos has.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Physical Appearance
+Modulo: 2
+Tema: Aparência física
+Objetivos: Nomear partes do rosto e características; descrever cabelo e olhos.
+Video: https://www.youtube.com/results?search_query=English+A1+Physical+Appearance+lesson
+TituloLeitura: Physical Appearance
+Reading: Anna has curly hair, green eyes, and a small nose.
+Traducao: Anna tem cabelo cacheado, olhos verdes e nariz pequeno.
+Listening: A: What color are his eyes? B: They are blue.
+Speaking:
+She has curly hair. | Ela tem cabelo cacheado. | Destaque curly.
+His eyes are brown. | Os olhos dele são castanhos. | Faça a concordância no plural.
+Writing: Escreva três frases descrevendo sua aparência.
+ModeloEscrita: I have brown eyes and short hair.
+Grammar: Have/Has and Colors
+Formula: I/you/we/they have; he/she has
+Explicacao: Have e has são usados para descrever características e partes do corpo.
+Vocabulary:
+eyes | olhos | /aɪz/ | noun | Her eyes are green.
+curly | cacheado(a) | /ˈkɝː.li/ | adjective | I have curly hair.
+nose | nariz | /noʊz/ | noun | He has a small nose.
+Exercises:
+Complete: He ___ short hair. | have ; has ; is | has | He é acompanhado por has.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Personality Adjectives
+Modulo: 2
+Tema: Adjetivos de personalidade
+Objetivos: Descrever personalidade com adjetivos comuns; perguntar como alguém é.
+Video: https://www.youtube.com/results?search_query=English+A1+Personality+Adjectives+lesson
+TituloLeitura: Personality Adjectives
+Reading: My best friend is funny, helpful, and very patient.
+Traducao: Meu melhor amigo é engraçado, prestativo e muito paciente.
+Listening: A: What is your sister like? B: She is quiet and friendly.
+Speaking:
+I'm a friendly person. | Sou uma pessoa amigável. | Faça a ligação entre friendly e person.
+He is very funny. | Ele é muito engraçado. | Dê ênfase em very.
+Writing: Descreva sua personalidade usando três adjetivos.
+ModeloEscrita: I am friendly, patient, and funny.
+Grammar: Verb To Be with Adjectives
+Formula: Subject + am/is/are + personality adjective
+Explicacao: Adjetivos de personalidade aparecem depois do verbo to be.
+Vocabulary:
+funny | engraçado(a) | /ˈfʌn.i/ | adjective | My uncle is funny.
+shy | tímido(a) | /ʃaɪ/ | adjective | She is shy.
+helpful | prestativo(a) | /ˈhelp.fəl/ | adjective | He is helpful.
+Exercises:
+Qual adjetivo significa 'tímido'? | funny ; shy ; helpful | shy | Shy significa tímido.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Feelings and Emotions
+Modulo: 2
+Tema: Sentimentos e emoções
+Objetivos: Dizer como se sente; perguntar sobre o estado emocional.
+Video: https://www.youtube.com/results?search_query=English+A1+Feelings+and+Emotions+lesson
+TituloLeitura: Feelings and Emotions
+Reading: Today I am happy because it is my birthday. My brother is excited, too.
+Traducao: Hoje estou feliz porque é meu aniversário. Meu irmão também está animado.
+Listening: A: How do you feel today? B: I feel tired but happy.
+Speaking:
+I'm excited! | Estou animado(a)! | Use entonação expressiva.
+Are you tired? | Você está cansado(a)? | Suba a voz no final.
+Writing: Escreva três frases sobre como você se sente em diferentes momentos.
+ModeloEscrita: I am happy today. I am tired at night.
+Grammar: Feel + Adjective / To Be
+Formula: I feel + adjective; I am + adjective
+Explicacao: Usamos feel ou to be com adjetivos para expressar emoções e estados.
+Vocabulary:
+happy | feliz | /ˈhæp.i/ | adjective | She is happy.
+tired | cansado(a) | /ˈtaɪərd/ | adjective | I feel tired.
+excited | animado(a) | /ɪkˈsaɪ.tɪd/ | adjective | We are excited.
+Exercises:
+Qual palavra significa 'cansado'? | tired ; angry ; hungry | tired | Tired significa cansado.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Subject Pronouns
+Modulo: 2
+Tema: Pronomes pessoais
+Objetivos: Identificar sujeitos; substituir nomes por pronomes.
+Video: https://www.youtube.com/results?search_query=English+A1+Subject+Pronouns+lesson
+TituloLeitura: Subject Pronouns
+Reading: Pedro is my friend. He is Brazilian. Ana is my sister. She is 20.
+Traducao: Pedro é meu amigo. Ele é brasileiro. Ana é minha irmã. Ela tem 20 anos.
+Listening: Teacher: Who is Carlos? Student: He is my brother.
+Speaking:
+They are students. | Eles são estudantes. | Pronuncie they com som inicial /ð/.
+We are ready. | Estamos prontos. | Faça a contração we're em fala natural.
+Writing: Reescreva quatro frases substituindo nomes por pronomes.
+ModeloEscrita: Maria is a doctor. She is a doctor.
+Grammar: Subject Pronouns
+Formula: I, you, he, she, it, we, they + verb
+Explicacao: O pronome sujeito substitui o nome de quem realiza ou apresenta a ação.
+Vocabulary:
+we | nós | /wiː/ | pronoun | We are friends.
+they | eles/elas | /ðeɪ/ | pronoun | They are at school.
+it | ele/ela para coisas e animais | /ɪt/ | pronoun | It is a book.
+Exercises:
+Qual pronome substitui 'Maria and Ana'? | he ; they ; it | they | They substitui duas ou mais pessoas.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Possessive Adjectives
+Modulo: 2
+Tema: Adjetivos possessivos
+Objetivos: Indicar posse; usar my, your, his, her, our e their.
+Video: https://www.youtube.com/results?search_query=English+A1+Possessive+Adjectives+lesson
+TituloLeitura: Possessive Adjectives
+Reading: This is my phone. That is her bag. Their house is very nice.
+Traducao: Este é meu telefone. Aquela é a bolsa dela. A casa deles é muito bonita.
+Listening: A: Is this your book? B: Yes, it's my book.
+Speaking:
+This is my family. | Esta é minha família. | Acentue my.
+Their car is new. | O carro deles é novo. | Não confunda their e they.
+Writing: Escreva cinco frases sobre objetos e seus donos.
+ModeloEscrita: This is my bag. His phone is black.
+Grammar: Possessive Adjectives
+Formula: Possessive adjective + noun
+Explicacao: O possessivo vem antes do substantivo e concorda com o possuidor, não com o objeto.
+Vocabulary:
+your | seu/sua | /jʊr/ | adjective | Is this your pen?
+his | dele | /hɪz/ | adjective | His name is John.
+their | deles/delas | /ðer/ | adjective | Their house is big.
+Exercises:
+Complete: Ana loves ___ dog. | her ; his ; their | her | Her indica posse de Ana.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Jobs and Professions
+Modulo: 2
+Tema: Profissões
+Objetivos: Nomear profissões; dizer onde alguém trabalha.
+Video: https://www.youtube.com/results?search_query=English+A1+Jobs+and+Professions+lesson
+TituloLeitura: Jobs and Professions
+Reading: My aunt is a nurse. She works at a hospital. My uncle is a teacher.
+Traducao: Minha tia é enfermeira. Ela trabalha em um hospital. Meu tio é professor.
+Listening: A: What do you do? B: I'm a teacher. A: Where do you work? B: At a school.
+Speaking:
+I'm a doctor. | Sou médico(a). | Use a antes de profissão no singular.
+She is an engineer. | Ela é engenheira. | Engineer começa com som vocálico.
+Writing: Escreva três frases sobre profissões na sua família.
+ModeloEscrita: My mother is a nurse. My father is a driver.
+Grammar: Articles A/An with Jobs
+Formula: Subject + be + a/an + profession
+Explicacao: Usamos a ou an antes de profissões no singular.
+Vocabulary:
+nurse | enfermeiro(a) | /nɝːs/ | noun | She is a nurse.
+driver | motorista | /ˈdraɪ.vər/ | noun | He is a bus driver.
+engineer | engenheiro(a) | /ˌen.dʒəˈnɪr/ | noun | My brother is an engineer.
+Exercises:
+Qual opção está correta? | She is teacher ; She is a teacher ; She a teacher | She is a teacher | Profissões no singular geralmente usam a/an.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Classroom Vocabulary
+Modulo: 2
+Tema: Vocabulário da sala de aula
+Objetivos: Nomear materiais escolares; compreender instruções simples.
+Video: https://www.youtube.com/results?search_query=English+A1+Classroom+Vocabulary+lesson
+TituloLeitura: Classroom Vocabulary
+Reading: The teacher has a book, a pen, and a notebook on the desk.
+Traducao: O professor tem um livro, uma caneta e um caderno sobre a mesa.
+Listening: Teacher: Open your book, please. Student: Which page? Teacher: Page ten.
+Speaking:
+Can I borrow a pen? | Posso pegar uma caneta emprestada? | Entonação educada.
+Open your notebook. | Abra seu caderno. | Comece a instrução com verbo.
+Writing: Faça uma lista de dez objetos que você usa para estudar.
+ModeloEscrita: I have a notebook, two pens, and a pencil.
+Grammar: Imperatives and Classroom Words
+Formula: Base verb + complement
+Explicacao: Usamos o imperativo para dar instruções e pedidos diretos, muitas vezes com please.
+Vocabulary:
+notebook | caderno | /ˈnoʊt.bʊk/ | noun | This is my notebook.
+eraser | borracha | /ɪˈreɪ.sər/ | noun | I need an eraser.
+desk | carteira/mesa | /desk/ | noun | The book is on the desk.
+Exercises:
+O que significa 'Open your book'? | Feche seu livro ; Abra seu livro ; Leia seu caderno | Abra seu livro | Open significa abrir.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Colors and Shapes
+Modulo: 2
+Tema: Cores e formas
+Objetivos: Identificar cores e formas; descrever objetos simples.
+Video: https://www.youtube.com/results?search_query=English+A1+Colors+and+Shapes+lesson
+TituloLeitura: Colors and Shapes
+Reading: The classroom has a big blue circle and three red squares.
+Traducao: A sala de aula tem um grande círculo azul e três quadrados vermelhos.
+Listening: A: What color is your bag? B: It's black.
+Speaking:
+My favorite color is green. | Minha cor favorita é verde. | Acentue favorite.
+It's a round table. | É uma mesa redonda. | Pronuncie round em uma sílaba.
+Writing: Descreva cinco objetos usando cores e formas.
+ModeloEscrita: My phone is black. My notebook is blue.
+Grammar: Adjectives before Nouns
+Formula: Color/shape adjective + noun
+Explicacao: Em inglês, o adjetivo normalmente vem antes do substantivo.
+Vocabulary:
+green | verde | /ɡriːn/ | adjective | The door is green.
+round | redondo(a) | /raʊnd/ | adjective | It is a round table.
+square | quadrado | /skwer/ | noun | Draw a square.
+Exercises:
+Qual palavra significa 'azul'? | blue ; black ; brown | blue | Blue significa azul.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Everyday Objects
+Modulo: 3
+Tema: Objetos do cotidiano
+Objetivos: Identificar objetos pessoais; perguntar o que é algo.
+Video: https://www.youtube.com/results?search_query=English+A1+Everyday+Objects+lesson
+TituloLeitura: Everyday Objects
+Reading: This is my wallet. These are my keys. My phone is in my bag.
+Traducao: Esta é minha carteira. Estas são minhas chaves. Meu telefone está na minha bolsa.
+Listening: A: What's this? B: It's a wallet. A: And what are these? B: They are keys.
+Speaking:
+What's this? | O que é isto? | Use this para singular próximo.
+These are my keys. | Estas são minhas chaves. | These indica plural próximo.
+Writing: Descreva cinco objetos que estão perto de você.
+ModeloEscrita: This is my phone. These are my keys.
+Grammar: Demonstratives – This/These
+Formula: This + singular; these + plural
+Explicacao: This e these indicam pessoas ou objetos próximos de quem fala.
+Vocabulary:
+wallet | carteira | /ˈwɑː.lɪt/ | noun | My wallet is black.
+keys | chaves | /kiːz/ | noun | Where are my keys?
+watch | relógio de pulso | /wɑːtʃ/ | noun | This is my watch.
+Exercises:
+Qual palavra usamos para vários objetos próximos? | this ; these ; that | these | These é usado com plural próximo.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: My House
+Modulo: 3
+Tema: Minha casa
+Objetivos: Falar sobre tipos de moradia; descrever onde mora.
+Video: https://www.youtube.com/results?search_query=English+A1+My+House+lesson
+TituloLeitura: My House
+Reading: I live in a small house with my family. It has a garden and a garage.
+Traducao: Moro em uma casa pequena com minha família. Ela tem um jardim e uma garagem.
+Listening: A: Do you live in a house or an apartment? B: I live in an apartment.
+Speaking:
+I live in a house. | Moro em uma casa. | Faça a ligação entre live e in.
+There is a garden. | Há um jardim. | Pronuncie garden claramente.
+Writing: Descreva sua casa ou apartamento em quatro frases.
+ModeloEscrita: I live in an apartment. It is small and comfortable.
+Grammar: There Is / There Are
+Formula: There is + singular; there are + plural
+Explicacao: Usamos there is e there are para dizer que algo existe em um lugar.
+Vocabulary:
+house | casa | /haʊs/ | noun | My house is big.
+apartment | apartamento | /əˈpɑːrt.mənt/ | noun | I live in an apartment.
+garden | jardim | /ˈɡɑːr.dən/ | noun | There is a garden.
+Exercises:
+Qual frase indica uma casa com um jardim? | There are a garden ; There is a garden ; It garden | There is a garden | Garden está no singular.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Rooms in the House
+Modulo: 3
+Tema: Cômodos da casa
+Objetivos: Nomear cômodos; dizer onde as pessoas estão.
+Video: https://www.youtube.com/results?search_query=English+A1+Rooms+in+the+House+lesson
+TituloLeitura: Rooms in the House
+Reading: My bedroom is upstairs. The kitchen is next to the living room.
+Traducao: Meu quarto fica no andar de cima. A cozinha fica ao lado da sala de estar.
+Listening: A: Where is your mother? B: She is in the kitchen.
+Speaking:
+I'm in the bedroom. | Estou no quarto. | Use in para indicar dentro de um cômodo.
+The bathroom is downstairs. | O banheiro fica no andar de baixo. | Pronuncie bathroom com clareza.
+Writing: Escreva onde ficam três cômodos da sua casa.
+ModeloEscrita: The kitchen is next to the dining room.
+Grammar: Prepositions of Place
+Formula: in/on/under/next to + place
+Explicacao: Preposições de lugar indicam a posição de pessoas e objetos.
+Vocabulary:
+kitchen | cozinha | /ˈkɪtʃ.ən/ | noun | Mom is in the kitchen.
+bedroom | quarto | /ˈbed.ruːm/ | noun | My bedroom is small.
+bathroom | banheiro | /ˈbæθ.ruːm/ | noun | The bathroom is clean.
+Exercises:
+Onde você dorme? | kitchen ; bedroom ; garage | bedroom | Bedroom significa quarto.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Furniture
+Modulo: 3
+Tema: Móveis
+Objetivos: Nomear móveis; descrever a mobília de um cômodo.
+Video: https://www.youtube.com/results?search_query=English+A1+Furniture+lesson
+TituloLeitura: Furniture
+Reading: There is a sofa in the living room and a bed in my bedroom.
+Traducao: Há um sofá na sala e uma cama no meu quarto.
+Listening: A: Is there a table in the kitchen? B: Yes, there is.
+Speaking:
+There is a sofa. | Há um sofá. | Use is com um item.
+The lamp is on the table. | A luminária está sobre a mesa. | Acentue on.
+Writing: Descreva os móveis de um cômodo da sua casa.
+ModeloEscrita: There is a bed, a desk, and a chair in my room.
+Grammar: There Is / There Are
+Formula: There is + a/an + singular noun
+Explicacao: Usamos there is para apresentar um móvel ou objeto no singular.
+Vocabulary:
+sofa | sofá | /ˈsoʊ.fə/ | noun | The sofa is comfortable.
+chair | cadeira | /tʃer/ | noun | Sit on the chair.
+lamp | luminária | /læmp/ | noun | The lamp is on the desk.
+Exercises:
+Qual palavra significa 'cadeira'? | table ; chair ; bed | chair | Chair significa cadeira.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: There Is and There Are
+Modulo: 3
+Tema: Existe / Existem
+Objetivos: Descrever o que existe em lugares; usar singular e plural.
+Video: https://www.youtube.com/results?search_query=English+A1+There+Is+and+There+Are+lesson
+TituloLeitura: There Is and There Are
+Reading: There is a supermarket near my house. There are two schools on my street.
+Traducao: Há um supermercado perto da minha casa. Há duas escolas na minha rua.
+Listening: A: Are there any parks nearby? B: Yes, there are two.
+Speaking:
+There is a bank. | Há um banco. | Is concorda com singular.
+There are three shops. | Há três lojas. | Are concorda com plural.
+Writing: Escreva quatro frases sobre o que existe no seu bairro.
+ModeloEscrita: There is a bakery. There are two parks.
+Grammar: There Is / There Are – Questions
+Formula: Is there...? / Are there...?
+Explicacao: Use is there para singular e are there para plural, inclusive em perguntas.
+Vocabulary:
+nearby | nas proximidades | /ˌnɪrˈbaɪ/ | adverb | Is there a cafe nearby?
+park | parque | /pɑːrk/ | noun | There is a park.
+shop | loja | /ʃɑːp/ | noun | There are many shops.
+Exercises:
+Complete: There ___ two bedrooms. | is ; are ; am | are | Two bedrooms está no plural.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Prepositions of Place
+Modulo: 3
+Tema: Preposições de lugar
+Objetivos: Indicar localização; descrever onde objetos estão.
+Video: https://www.youtube.com/results?search_query=English+A1+Prepositions+of+Place+lesson
+TituloLeitura: Prepositions of Place
+Reading: The book is on the table. The shoes are under the bed.
+Traducao: O livro está sobre a mesa. Os sapatos estão embaixo da cama.
+Listening: A: Where is my phone? B: It's next to the computer.
+Speaking:
+The keys are in the bag. | As chaves estão na bolsa. | Use in para dentro de algo.
+The cat is under the chair. | O gato está embaixo da cadeira. | Acentue under.
+Writing: Descreva a posição de cinco objetos em seu quarto.
+ModeloEscrita: My bag is under the desk. My phone is on the bed.
+Grammar: Prepositions of Place
+Formula: subject + be + preposition + place
+Explicacao: As preposições de lugar mostram a posição de algo em relação a outra coisa.
+Vocabulary:
+under | embaixo de | /ˈʌn.dər/ | preposition | The shoes are under the bed.
+behind | atrás de | /bɪˈhaɪnd/ | preposition | The car is behind the house.
+between | entre | /bɪˈtwiːn/ | preposition | The bank is between the shops.
+Exercises:
+Qual preposição significa 'embaixo de'? | on ; under ; behind | under | Under significa embaixo de.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Articles A, An and The
+Modulo: 3
+Tema: Artigos a, an e the
+Objetivos: Escolher artigos; apresentar e identificar substantivos.
+Video: https://www.youtube.com/results?search_query=English+A1+Articles+A%2C+An+and+The+lesson
+TituloLeitura: Articles A, An and The
+Reading: I have a dog and an umbrella. The dog is very friendly.
+Traducao: Tenho um cachorro e um guarda-chuva. O cachorro é muito amigável.
+Listening: A: Is this an apple? B: No, it's an orange.
+Speaking:
+I have a book. | Tenho um livro. | Use a antes de som consonantal.
+It's an orange. | É uma laranja. | Use an antes de som vocálico.
+Writing: Escreva cinco frases usando a, an e the.
+ModeloEscrita: I have a cat. I eat an apple. The cat is black.
+Grammar: Articles – A/An/The
+Formula: a + consonant sound; an + vowel sound; the + specific noun
+Explicacao: A e an apresentam algo não específico; the identifica algo conhecido ou específico.
+Vocabulary:
+apple | maçã | /ˈæp.əl/ | noun | I eat an apple.
+umbrella | guarda-chuva | /ʌmˈbrel.ə/ | noun | This is an umbrella.
+dog | cachorro | /dɔːɡ/ | noun | The dog is friendly.
+Exercises:
+Qual opção está correta? | a apple ; an apple ; the apple (sem contexto) | an apple | Apple começa com som vocálico.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Singular and Plural Nouns
+Modulo: 3
+Tema: Substantivos no singular e plural
+Objetivos: Formar plurais regulares; reconhecer plurais irregulares comuns.
+Video: https://www.youtube.com/results?search_query=English+A1+Singular+and+Plural+Nouns+lesson
+TituloLeitura: Singular and Plural Nouns
+Reading: I have one child and two books. There are three boxes in the room.
+Traducao: Tenho uma criança e dois livros. Há três caixas no quarto.
+Listening: A: How many apples do you have? B: I have four apples.
+Speaking:
+One book, two books. | Um livro, dois livros. | Pronuncie o s final.
+One child, two children. | Uma criança, duas crianças. | Memorize o plural irregular.
+Writing: Escreva seis substantivos no singular e no plural.
+ModeloEscrita: One class, two classes. One person, two people.
+Grammar: Plural Nouns
+Formula: noun + -s/-es; irregular plural forms
+Explicacao: A maioria dos substantivos recebe -s ou -es no plural; alguns têm formas irregulares.
+Vocabulary:
+box | caixa | /bɑːks/ | noun | Two boxes are here.
+children | crianças | /ˈtʃɪl.drən/ | noun | The children are happy.
+people | pessoas | /ˈpiː.pəl/ | noun | Many people are here.
+Exercises:
+Qual é o plural de child? | childs ; children ; childes | children | Children é o plural irregular de child.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Food Vocabulary
+Modulo: 3
+Tema: Vocabulário de alimentos
+Objetivos: Nomear alimentos; dizer o que come normalmente.
+Video: https://www.youtube.com/results?search_query=English+A1+Food+Vocabulary+lesson
+TituloLeitura: Food Vocabulary
+Reading: I eat bread and eggs for breakfast. For lunch, I have rice and chicken.
+Traducao: Como pão e ovos no café da manhã. No almoço, como arroz e frango.
+Listening: A: What do you want for lunch? B: Rice and chicken, please.
+Speaking:
+I like fresh bread. | Gosto de pão fresco. | Acentue fresh.
+Would you like some rice? | Você gostaria de arroz? | Use tom gentil.
+Writing: Escreva seu café da manhã e almoço em inglês.
+ModeloEscrita: For breakfast, I eat bread, eggs, and fruit.
+Grammar: Countable and Uncountable Nouns
+Formula: some + plural/uncountable noun
+Explicacao: Alguns alimentos são contáveis e outros incontáveis; some é comum em ofertas e afirmações.
+Vocabulary:
+bread | pão | /bred/ | noun | I eat bread.
+rice | arroz | /raɪs/ | noun | We have rice for lunch.
+egg | ovo | /eɡ/ | noun | I want an egg.
+Exercises:
+Qual palavra significa 'arroz'? | rice ; bread ; cheese | rice | Rice significa arroz.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Fruits and Vegetables
+Modulo: 3
+Tema: Frutas e vegetais
+Objetivos: Identificar frutas e vegetais; falar de preferências alimentares.
+Video: https://www.youtube.com/results?search_query=English+A1+Fruits+and+Vegetables+lesson
+TituloLeitura: Fruits and Vegetables
+Reading: I like apples, bananas, and carrots. My favorite fruit is mango.
+Traducao: Gosto de maçãs, bananas e cenouras. Minha fruta favorita é manga.
+Listening: A: Do you like tomatoes? B: Yes, I do, but I don't like onions.
+Speaking:
+I love bananas. | Adoro bananas. | Acentue love.
+I don't like onions. | Não gosto de cebolas. | Contraia do not para don't.
+Writing: Faça uma lista de cinco frutas e cinco vegetais de que gosta.
+ModeloEscrita: I like mangoes and apples. I don't like onions.
+Grammar: Like / Don't Like
+Formula: Subject + like(s) + noun; subject + don't/doesn't like + noun
+Explicacao: Usamos like para preferências e don't/doesn't para negar.
+Vocabulary:
+apple | maçã | /ˈæp.əl/ | noun | I eat an apple.
+carrot | cenoura | /ˈker.ət/ | noun | Carrots are orange.
+onion | cebola | /ˈʌn.jən/ | noun | I don't like onions.
+Exercises:
+Qual frase significa 'Eu não gosto de cebolas'? | I like onions ; I don't like onions ; I am onions | I don't like onions | Don't like expressa preferência negativa.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Drinks and Beverages
+Modulo: 4
+Tema: Bebidas
+Objetivos: Nomear bebidas; pedir uma bebida de forma simples.
+Video: https://www.youtube.com/results?search_query=English+A1+Drinks+and+Beverages+lesson
+TituloLeitura: Drinks and Beverages
+Reading: At breakfast, I drink coffee or orange juice. My sister prefers tea.
+Traducao: No café da manhã, tomo café ou suco de laranja. Minha irmã prefere chá.
+Listening: A: What would you like to drink? B: Water, please.
+Speaking:
+I'd like a glass of water. | Eu gostaria de um copo de água. | I'd é a contração de I would.
+Can I have some tea? | Posso tomar um pouco de chá? | Use entonação educada.
+Writing: Escreva um pedido com duas bebidas diferentes.
+ModeloEscrita: I'd like an orange juice and a coffee, please.
+Grammar: Would Like for Requests
+Formula: I'd like + drink, please.
+Explicacao: Would like é uma forma educada de pedir bebidas e alimentos.
+Vocabulary:
+water | água | /ˈwɑː.t̬ər/ | noun | Can I have water?
+juice | suco | /dʒuːs/ | noun | Orange juice, please.
+tea | chá | /tiː/ | noun | I drink tea in the morning.
+Exercises:
+Como pedir água educadamente? | Give water ; I want water ; I'd like water, please | I'd like water, please | Would like torna o pedido mais educado.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Meals of the Day
+Modulo: 4
+Tema: Refeições do dia
+Objetivos: Nomear refeições; dizer quando e o que costuma comer.
+Video: https://www.youtube.com/results?search_query=English+A1+Meals+of+the+Day+lesson
+TituloLeitura: Meals of the Day
+Reading: I have breakfast at seven, lunch at noon, and dinner at eight.
+Traducao: Tomo café da manhã às sete, almoço ao meio-dia e janto às oito.
+Listening: A: What do you have for breakfast? B: I have eggs and coffee.
+Speaking:
+I have breakfast at seven. | Tomo café da manhã às sete. | Use at com horários.
+What's for dinner? | O que tem para o jantar? | Entonação de pergunta natural.
+Writing: Descreva suas três refeições em um dia comum.
+ModeloEscrita: I have cereal for breakfast, rice for lunch, and soup for dinner.
+Grammar: Present Simple – Daily Habits
+Formula: Subject + have/eat + meal + time
+Explicacao: Usamos o presente simples para falar de hábitos e rotinas alimentares.
+Vocabulary:
+breakfast | café da manhã | /ˈbrek.fəst/ | noun | Breakfast is at seven.
+lunch | almoço | /lʌntʃ/ | noun | I have lunch at noon.
+dinner | jantar | /ˈdɪn.ər/ | noun | Dinner is at eight.
+Exercises:
+Qual refeição significa 'jantar'? | breakfast ; lunch ; dinner | dinner | Dinner é a refeição da noite.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: At a Restaurant
+Modulo: 4
+Tema: No restaurante
+Objetivos: Pedir comida; entender perguntas simples do garçom.
+Video: https://www.youtube.com/results?search_query=English+A1+At+a+Restaurant+lesson
+TituloLeitura: At a Restaurant
+Reading: We are at a restaurant. I'd like a chicken sandwich and a glass of water, please.
+Traducao: Estamos em um restaurante. Eu gostaria de um sanduíche de frango e um copo de água, por favor.
+Listening: Waiter: Are you ready to order? Guest: Yes. I'd like the chicken, please.
+Speaking:
+Could I see the menu? | Posso ver o cardápio? | Faça o pedido com educação.
+Could we have the bill, please? | Poderíamos receber a conta? | Pronuncie bill claramente.
+Writing: Escreva um diálogo de quatro falas entre cliente e garçom.
+ModeloEscrita: A: Are you ready to order? B: Yes, I'd like a salad, please.
+Grammar: Polite Requests – Would Like
+Formula: I'd like + food/drink; Could I have + noun?
+Explicacao: Usamos I'd like e Could I have para fazer pedidos educados em restaurantes.
+Vocabulary:
+menu | cardápio | /ˈmen.juː/ | noun | Can I see the menu?
+order | pedido/pedir | /ˈɔːr.dər/ | noun/verb | I'd like to order.
+bill | conta | /bɪl/ | noun | Can we have the bill?
+Exercises:
+O que o garçom pergunta com 'Are you ready to order?' | Quer pagar? ; Está pronto para pedir? ; Quer ir embora? | Está pronto para pedir? | Order significa fazer o pedido.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Likes and Dislikes
+Modulo: 4
+Tema: Gostos e preferências
+Objetivos: Expressar gostos; perguntar sobre preferências.
+Video: https://www.youtube.com/results?search_query=English+A1+Likes+and+Dislikes+lesson
+TituloLeitura: Likes and Dislikes
+Reading: I like music and movies, but I don't like horror films. My sister loves comedy.
+Traducao: Gosto de música e filmes, mas não gosto de filmes de terror. Minha irmã adora comédia.
+Listening: A: Do you like pizza? B: Yes, I do. A: Does your brother like it? B: No, he doesn't.
+Speaking:
+I really like music. | Gosto muito de música. | Dê ênfase em really.
+I don't like spicy food. | Não gosto de comida apimentada. | Pronuncie spicy em duas sílabas.
+Writing: Escreva quatro frases sobre coisas de que gosta e não gosta.
+ModeloEscrita: I like coffee, but I don't like tea.
+Grammar: Present Simple – Like
+Formula: I/you/we/they like; he/she likes
+Explicacao: O verbo like expressa preferências; na terceira pessoa do singular acrescentamos -s.
+Vocabulary:
+love | amar/adorar | /lʌv/ | verb | I love music.
+hate | odiar | /heɪt/ | verb | I hate cold coffee.
+spicy | apimentado(a) | /ˈspaɪ.si/ | adjective | This food is spicy.
+Exercises:
+Qual frase expressa que alguém não gosta de café? | I like coffee ; I don't like coffee ; Coffee is good | I don't like coffee | Don't like expressa não gostar.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Daily Routine
+Modulo: 4
+Tema: Rotina diária
+Objetivos: Descrever hábitos; usar verbos comuns da rotina.
+Video: https://www.youtube.com/results?search_query=English+A1+Daily+Routine+lesson
+TituloLeitura: Daily Routine
+Reading: I wake up at six, take a shower, and have breakfast before work.
+Traducao: Acordo às seis, tomo banho e tomo café da manhã antes do trabalho.
+Listening: A: What time do you wake up? B: I wake up at six thirty.
+Speaking:
+I get up at seven. | Levanto às sete. | Diferencie wake up de get up.
+I go to work by bus. | Vou ao trabalho de ônibus. | Acentue work.
+Writing: Descreva sua rotina da manhã em cinco frases.
+ModeloEscrita: I wake up at six. I brush my teeth and have breakfast.
+Grammar: Present Simple – Routines
+Formula: Subject + base verb (+ s/es for he/she/it)
+Explicacao: O presente simples descreve hábitos e ações que se repetem.
+Vocabulary:
+wake up | acordar | /weɪk ʌp/ | phrasal verb | I wake up early.
+shower | banho/chuveiro | /ˈʃaʊ.ər/ | noun | I take a shower.
+work | trabalhar/trabalho | /wɝːk/ | verb/noun | I work every day.
+Exercises:
+Qual expressão significa 'acordar'? | go to bed ; wake up ; have lunch | wake up | Wake up significa acordar.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Present Simple – Affirmative
+Modulo: 4
+Tema: Presente simples – afirmativa
+Objetivos: Falar de hábitos e fatos; usar a forma correta dos verbos.
+Video: https://www.youtube.com/results?search_query=English+A1+Present+Simple+%E2%80%93+Affirmative+lesson
+TituloLeitura: Present Simple – Affirmative
+Reading: Lucas works in an office. He starts at nine and finishes at five.
+Traducao: Lucas trabalha em um escritório. Ele começa às nove e termina às cinco.
+Listening: A: Where do you work? B: I work in a school.
+Speaking:
+I study English every day. | Estudo inglês todos os dias. | Acentue study.
+She works downtown. | Ela trabalha no centro. | Acrescente o som final de works.
+Writing: Escreva cinco frases sobre sua rotina ou trabalho.
+ModeloEscrita: I teach English. My wife works at a school.
+Grammar: Present Simple – Affirmative
+Formula: I/you/we/they + base verb; he/she/it + verb-s
+Explicacao: No presente simples, acrescentamos -s ou -es ao verbo com he, she e it.
+Vocabulary:
+study | estudar | /ˈstʌd.i/ | verb | I study English.
+start | começar | /stɑːrt/ | verb | Work starts at nine.
+finish | terminar | /ˈfɪn.ɪʃ/ | verb | She finishes at five.
+Exercises:
+Complete: He ___ English. | study ; studies ; studying | studies | Na terceira pessoa, study muda para studies.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Present Simple – Negative
+Modulo: 4
+Tema: Presente simples – negativa
+Objetivos: Negar hábitos e rotinas; usar don't e doesn't.
+Video: https://www.youtube.com/results?search_query=English+A1+Present+Simple+%E2%80%93+Negative+lesson
+TituloLeitura: Present Simple – Negative
+Reading: I don't work on Sundays. My brother doesn't study at night.
+Traducao: Não trabalho aos domingos. Meu irmão não estuda à noite.
+Listening: A: Do you drive? B: No, I don't. A: Does Ana drive? B: No, she doesn't.
+Speaking:
+I don't drink coffee. | Não bebo café. | Contraia do not.
+She doesn't work here. | Ela não trabalha aqui. | O verbo principal fica na forma base.
+Writing: Escreva três frases negativas sobre sua rotina.
+ModeloEscrita: I don't work on Saturday. I don't drink soda.
+Grammar: Present Simple – Negative
+Formula: I/you/we/they + don't + base verb; he/she/it + doesn't + base verb
+Explicacao: Don't e doesn't formam a negativa; depois deles, o verbo principal não recebe -s.
+Vocabulary:
+don't | não (auxiliar) | /doʊnt/ | auxiliary | I don't smoke.
+doesn't | não (auxiliar) | /ˈdʌz.ənt/ | auxiliary | He doesn't drive.
+Sunday | domingo | /ˈsʌn.deɪ/ | noun | I rest on Sunday.
+Exercises:
+Qual frase está correta? | She doesn't works ; She don't work ; She doesn't work | She doesn't work | Depois de doesn't usamos o verbo na forma base.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Present Simple – Questions
+Modulo: 4
+Tema: Presente simples – perguntas
+Objetivos: Perguntar sobre hábitos; responder com short answers.
+Video: https://www.youtube.com/results?search_query=English+A1+Present+Simple+%E2%80%93+Questions+lesson
+TituloLeitura: Present Simple – Questions
+Reading: Do you exercise every day? Does your friend play tennis?
+Traducao: Você se exercita todos os dias? Seu amigo joga tênis?
+Listening: A: Do you speak English? B: Yes, I do. A: Does your sister? B: No, she doesn't.
+Speaking:
+Do you like music? | Você gosta de música? | Eleve a entonação no final.
+Does he work here? | Ele trabalha aqui? | Destaque does.
+Writing: Crie cinco perguntas para entrevistar um colega.
+ModeloEscrita: Do you study English? Does your friend work?
+Grammar: Present Simple – Questions
+Formula: Do/Does + subject + base verb?
+Explicacao: Usamos do com I, you, we, they e does com he, she, it para formar perguntas.
+Vocabulary:
+exercise | exercitar | /ˈek.sɚ.saɪz/ | verb | Do you exercise?
+speak | falar | /spiːk/ | verb | Do you speak English?
+every day | todos os dias | /ˈev.ri deɪ/ | expression | I study every day.
+Exercises:
+Qual auxiliar usamos com she? | do ; does ; are | does | Does acompanha he, she e it.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Telling the Time
+Modulo: 4
+Tema: Dizendo as horas
+Objetivos: Perguntar e informar horários; usar o'clock e half past.
+Video: https://www.youtube.com/results?search_query=English+A1+Telling+the+Time+lesson
+TituloLeitura: Telling the Time
+Reading: It's seven o'clock. My English class starts at half past eight.
+Traducao: São sete horas. Minha aula de inglês começa às oito e meia.
+Listening: A: What time is it? B: It's quarter past nine.
+Speaking:
+What time is it? | Que horas são? | Faça a pergunta com ritmo natural.
+It's half past six. | São seis e meia. | Half past indica meia hora depois.
+Writing: Escreva cinco horários em inglês.
+ModeloEscrita: It's eight fifteen. My work starts at nine o'clock.
+Grammar: Telling the Time
+Formula: It's + time; at + time
+Explicacao: Usamos It's para dizer as horas e at antes do horário de um compromisso.
+Vocabulary:
+o'clock | em ponto | /əˈklɑːk/ | expression | It's five o'clock.
+half past | e meia | /hæf pæst/ | expression | It's half past two.
+quarter | quarto de hora | /ˈkwɔːr.t̬ər/ | noun | It's a quarter past four.
+Exercises:
+Como dizer 7:00? | seven o'clock ; seven past ; half seven | seven o'clock | O'clock indica hora cheia.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Daily Activities and Schedules
+Modulo: 4
+Tema: Atividades e horários
+Objetivos: Falar sobre agenda; combinar horários simples.
+Video: https://www.youtube.com/results?search_query=English+A1+Daily+Activities+and+Schedules+lesson
+TituloLeitura: Daily Activities and Schedules
+Reading: I have a meeting at ten and an English lesson at two. I go home at six.
+Traducao: Tenho uma reunião às dez e uma aula de inglês às duas. Vou para casa às seis.
+Listening: A: Are you free at three? B: No, I have a class.
+Speaking:
+I'm busy in the morning. | Estou ocupado(a) de manhã. | Acentue busy.
+I'm free after lunch. | Estou livre depois do almoço. | Pronuncie after claramente.
+Writing: Escreva sua agenda para um dia de semana.
+ModeloEscrita: I work at nine, have lunch at twelve, and study at seven.
+Grammar: Prepositions of Time – At/In
+Formula: at + clock time; in + part of day
+Explicacao: Usamos at com horários e in com períodos do dia, como in the morning.
+Vocabulary:
+meeting | reunião | /ˈmiː.t̬ɪŋ/ | noun | I have a meeting.
+busy | ocupado(a) | /ˈbɪz.i/ | adjective | I'm busy today.
+free | livre/disponível | /friː/ | adjective | Are you free tonight?
+Exercises:
+Qual preposição usamos com '8:30'? | in ; on ; at | at | At é usada antes de horários específicos.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Hobbies and Free Time
+Modulo: 5
+Tema: Passatempos e tempo livre
+Objetivos: Falar sobre hobbies; perguntar o que alguém faz no tempo livre.
+Video: https://www.youtube.com/results?search_query=English+A1+Hobbies+and+Free+Time+lesson
+TituloLeitura: Hobbies and Free Time
+Reading: In my free time, I enjoy reading, cooking, and listening to music.
+Traducao: No meu tempo livre, gosto de ler, cozinhar e ouvir música.
+Listening: A: What do you do in your free time? B: I play video games.
+Speaking:
+I enjoy reading. | Gosto de ler. | Reading termina com som /ɪŋ/.
+I play the guitar. | Toco violão. | Use play com instrumentos com the.
+Writing: Escreva quatro atividades que você gosta de fazer no tempo livre.
+ModeloEscrita: I like cooking and watching movies.
+Grammar: Like + Noun / Verb-ing
+Formula: like/love/enjoy + noun or verb-ing
+Explicacao: Depois de enjoy usamos normalmente o verbo com -ing; like também pode ser seguido de -ing.
+Vocabulary:
+reading | leitura/ler | /ˈriː.dɪŋ/ | noun/gerund | I enjoy reading.
+cooking | cozinhar | /ˈkʊk.ɪŋ/ | noun/gerund | Cooking is fun.
+free time | tempo livre | /ˌfriː ˈtaɪm/ | expression | What do you do in your free time?
+Exercises:
+Complete: I enjoy ___. | read ; reading ; reads | reading | Depois de enjoy usamos verbo com -ing.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Sports and Exercise
+Modulo: 5
+Tema: Esportes e exercícios
+Objetivos: Nomear esportes; falar sobre atividades físicas.
+Video: https://www.youtube.com/results?search_query=English+A1+Sports+and+Exercise+lesson
+TituloLeitura: Sports and Exercise
+Reading: I play soccer on Saturdays. My sister goes swimming twice a week.
+Traducao: Jogo futebol aos sábados. Minha irmã nada duas vezes por semana.
+Listening: A: Do you play basketball? B: No, but I play volleyball.
+Speaking:
+I go running in the morning. | Corro de manhã. | Ligue go e running.
+He plays soccer. | Ele joga futebol. | Acrescente -s em plays.
+Writing: Escreva três frases sobre esportes que pratica ou acompanha.
+ModeloEscrita: I play soccer and walk every morning.
+Grammar: Play / Go + Sports
+Formula: play + ball sports; go + activity-ing
+Explicacao: Usamos play com muitos esportes de bola e go com atividades terminadas em -ing.
+Vocabulary:
+soccer | futebol | /ˈsɑː.kər/ | noun | I play soccer.
+swimming | natação | /ˈswɪm.ɪŋ/ | noun | Swimming is fun.
+exercise | exercício | /ˈek.sɚ.saɪz/ | noun/verb | I exercise every day.
+Exercises:
+Qual expressão é natural para natação? | play swimming ; go swimming ; do swim | go swimming | Go swimming é a combinação usual.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Can and Can't – Abilities
+Modulo: 5
+Tema: Habilidades com can e can't
+Objetivos: Dizer o que sabe ou não sabe fazer; perguntar sobre habilidades.
+Video: https://www.youtube.com/results?search_query=English+A1+Can+and+Can%27t+%E2%80%93+Abilities+lesson
+TituloLeitura: Can and Can't – Abilities
+Reading: I can swim, but I can't drive. My brother can play the piano.
+Traducao: Sei nadar, mas não sei dirigir. Meu irmão sabe tocar piano.
+Listening: A: Can you speak English? B: Yes, I can, a little.
+Speaking:
+I can cook. | Sei cozinhar. | Can é pronunciado de forma fraca em frases afirmativas.
+Can you help me? | Você pode me ajudar? | Suba a entonação na pergunta.
+Writing: Escreva cinco habilidades usando can e can't.
+ModeloEscrita: I can teach English, but I can't play the piano.
+Grammar: Modal Verb Can
+Formula: Subject + can/can't + base verb
+Explicacao: Can expressa habilidade ou possibilidade; o verbo seguinte fica na forma base.
+Vocabulary:
+swim | nadar | /swɪm/ | verb | I can swim.
+drive | dirigir | /draɪv/ | verb | Can you drive?
+play | tocar/jogar | /pleɪ/ | verb | She can play the piano.
+Exercises:
+Complete: She can ___ tennis. | plays ; playing ; play | play | Depois de can usamos o verbo na forma base.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Clothes and Accessories
+Modulo: 5
+Tema: Roupas e acessórios
+Objetivos: Nomear roupas; descrever o que alguém está vestindo.
+Video: https://www.youtube.com/results?search_query=English+A1+Clothes+and+Accessories+lesson
+TituloLeitura: Clothes and Accessories
+Reading: Today I'm wearing a blue shirt, black pants, and white shoes.
+Traducao: Hoje estou usando uma camisa azul, calças pretas e sapatos brancos.
+Listening: A: What are you wearing? B: I'm wearing a red dress.
+Speaking:
+I'm wearing a jacket. | Estou usando uma jaqueta. | Destaque wearing.
+These shoes are comfortable. | Estes sapatos são confortáveis. | Shoes é plural.
+Writing: Descreva a roupa que você está usando agora.
+ModeloEscrita: I'm wearing jeans, a T-shirt, and sneakers.
+Grammar: Present Continuous – Clothes
+Formula: Subject + am/is/are + wearing + clothes
+Explicacao: Usamos o presente contínuo para falar do que alguém está vestindo no momento.
+Vocabulary:
+shirt | camisa | /ʃɝːt/ | noun | My shirt is white.
+shoes | sapatos | /ʃuːz/ | noun | These shoes are new.
+jacket | jaqueta | /ˈdʒæk.ɪt/ | noun | I need a jacket.
+Exercises:
+Qual palavra significa 'sapatos'? | shoes ; shirt ; socks | shoes | Shoes significa sapatos.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Shopping and Prices
+Modulo: 5
+Tema: Compras e preços
+Objetivos: Perguntar preços; compreender números e expressões de compra.
+Video: https://www.youtube.com/results?search_query=English+A1+Shopping+and+Prices+lesson
+TituloLeitura: Shopping and Prices
+Reading: The T-shirt is twenty dollars. The blue one is cheaper than the black one.
+Traducao: A camiseta custa vinte dólares. A azul é mais barata que a preta.
+Listening: A: How much is this T-shirt? B: It's fifteen dollars.
+Speaking:
+How much is it? | Quanto custa? | Aumente a entonação em how much.
+Can I pay by card? | Posso pagar com cartão? | Suba a entonação no final.
+Writing: Escreva um diálogo curto comprando uma peça de roupa.
+ModeloEscrita: A: How much is this bag? B: It's thirty dollars.
+Grammar: How Much + Prices
+Formula: How much is + singular item?
+Explicacao: Usamos how much para perguntar o preço de algo.
+Vocabulary:
+price | preço | /praɪs/ | noun | What is the price?
+cheap | barato(a) | /tʃiːp/ | adjective | This shirt is cheap.
+expensive | caro(a) | /ɪkˈspen.sɪv/ | adjective | The shoes are expensive.
+Exercises:
+Como perguntar o preço de uma camiseta? | How many is it? ; How much is this T-shirt? ; What color is it? | How much is this T-shirt? | How much pergunta preço.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Weather and Climate
+Modulo: 5
+Tema: Clima e tempo
+Objetivos: Descrever o clima; perguntar como está o tempo.
+Video: https://www.youtube.com/results?search_query=English+A1+Weather+and+Climate+lesson
+TituloLeitura: Weather and Climate
+Reading: It's sunny and warm today. Tomorrow may be rainy and cold.
+Traducao: Está ensolarado e quente hoje. Amanhã pode estar chuvoso e frio.
+Listening: A: What's the weather like today? B: It's cloudy and windy.
+Speaking:
+It's sunny today. | Está ensolarado hoje. | Pronuncie sunny com clareza.
+It's raining. | Está chovendo. | Use -ing para ação em andamento.
+Writing: Descreva o clima de hoje em três frases.
+ModeloEscrita: It's cloudy, but it's not cold today.
+Grammar: Weather Expressions
+Formula: It is + weather adjective / It is + verb-ing
+Explicacao: Usamos it como sujeito em expressões sobre o clima.
+Vocabulary:
+sunny | ensolarado | /ˈsʌn.i/ | adjective | It's sunny today.
+rainy | chuvoso | /ˈreɪ.ni/ | adjective | It's a rainy day.
+windy | ventoso | /ˈwɪn.di/ | adjective | It's windy outside.
+Exercises:
+Qual palavra significa 'chuvoso'? | sunny ; rainy ; cloudy | rainy | Rainy significa chuvoso.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Places in Town
+Modulo: 5
+Tema: Lugares na cidade
+Objetivos: Nomear locais da cidade; dizer onde ficam serviços.
+Video: https://www.youtube.com/results?search_query=English+A1+Places+in+Town+lesson
+TituloLeitura: Places in Town
+Reading: There is a bank next to the supermarket. The hospital is near the park.
+Traducao: Há um banco ao lado do supermercado. O hospital fica perto do parque.
+Listening: A: Where is the pharmacy? B: It's across from the bank.
+Speaking:
+Where is the bank? | Onde fica o banco? | Dê ênfase em where.
+It's near the supermarket. | Fica perto do supermercado. | Near indica proximidade.
+Writing: Liste cinco lugares do seu bairro e escreva onde ficam.
+ModeloEscrita: There is a bakery near my house.
+Grammar: There Is and Prepositions
+Formula: There is + place; near/next to/across from
+Explicacao: Use there is para apresentar um local e preposições para indicar sua localização.
+Vocabulary:
+bank | banco | /bæŋk/ | noun | The bank is open.
+pharmacy | farmácia | /ˈfɑːr.mə.si/ | noun | The pharmacy is near.
+supermarket | supermercado | /ˈsuː.pərˌmɑːr.kɪt/ | noun | I go to the supermarket.
+Exercises:
+Qual palavra significa 'farmácia'? | bakery ; pharmacy ; library | pharmacy | Pharmacy significa farmácia.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Giving Simple Directions
+Modulo: 5
+Tema: Dando direções simples
+Objetivos: Pedir e dar direções; usar comandos básicos.
+Video: https://www.youtube.com/results?search_query=English+A1+Giving+Simple+Directions+lesson
+TituloLeitura: Giving Simple Directions
+Reading: Go straight, turn left at the bank, and the library is on your right.
+Traducao: Siga em frente, vire à esquerda no banco e a biblioteca estará à sua direita.
+Listening: A: Excuse me, where is the station? B: Go straight and turn right.
+Speaking:
+Turn left here. | Vire à esquerda aqui. | Destaque left.
+Go straight ahead. | Siga em frente. | Mantenha ritmo constante.
+Writing: Explique como chegar a um lugar perto de sua casa.
+ModeloEscrita: Go straight, turn right, and the school is on your left.
+Grammar: Imperatives for Directions
+Formula: Base verb + direction
+Explicacao: Usamos o imperativo para dar instruções e direções curtas.
+Vocabulary:
+straight | em frente | /streɪt/ | adverb | Go straight.
+left | esquerda | /left/ | noun/adverb | Turn left.
+right | direita | /raɪt/ | noun/adverb | Turn right.
+Exercises:
+O que significa 'Turn right'? | Vire à esquerda ; Vire à direita ; Siga em frente | Vire à direita | Right significa direita.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Transportation
+Modulo: 5
+Tema: Meios de transporte
+Objetivos: Nomear transportes; dizer como vai a lugares.
+Video: https://www.youtube.com/results?search_query=English+A1+Transportation+lesson
+TituloLeitura: Transportation
+Reading: I go to work by bus. My friend drives a car, and my sister rides a bicycle.
+Traducao: Vou ao trabalho de ônibus. Meu amigo dirige um carro e minha irmã anda de bicicleta.
+Listening: A: How do you go to school? B: I go by bus.
+Speaking:
+I take the train. | Vou de trem. | Acentue train.
+I go by car. | Vou de carro. | Use by antes do meio de transporte.
+Writing: Escreva como você vai a três lugares diferentes.
+ModeloEscrita: I go to work by car and to the store on foot.
+Grammar: By + Transportation
+Formula: go/travel + by + transport
+Explicacao: Usamos by antes de muitos meios de transporte; on foot significa a pé.
+Vocabulary:
+bus | ônibus | /bʌs/ | noun | I take the bus.
+train | trem | /treɪn/ | noun | The train is fast.
+bicycle | bicicleta | /ˈbaɪ.sɪ.kəl/ | noun | I ride a bicycle.
+Exercises:
+Como dizer 'de ônibus'? | on bus ; by bus ; in bus | by bus | By bus é a expressão usual.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: At the Airport
+Modulo: 5
+Tema: No aeroporto
+Objetivos: Reconhecer vocabulário de aeroporto; responder perguntas simples.
+Video: https://www.youtube.com/results?search_query=English+A1+At+the+Airport+lesson
+TituloLeitura: At the Airport
+Reading: At the airport, I show my passport and boarding pass before my flight.
+Traducao: No aeroporto, mostro meu passaporte e cartão de embarque antes do voo.
+Listening: Agent: May I see your passport? Passenger: Sure. Here it is.
+Speaking:
+Here is my passport. | Aqui está meu passaporte. | Pronuncie passport com clareza.
+Where is gate twelve? | Onde fica o portão doze? | Destaque gate.
+Writing: Escreva três frases que você pode usar no aeroporto.
+ModeloEscrita: Here is my boarding pass. My flight is at ten.
+Grammar: Airport Vocabulary and Requests
+Formula: May I + base verb...?
+Explicacao: May I é uma forma educada de pedir permissão; vocabulário específico ajuda em viagens.
+Vocabulary:
+passport | passaporte | /ˈpæs.pɔːrt/ | noun | Here is my passport.
+boarding pass | cartão de embarque | /ˈbɔːr.dɪŋ pæs/ | noun | I have my boarding pass.
+flight | voo | /flaɪt/ | noun | My flight is late.
+Exercises:
+Qual documento é o cartão de embarque? | boarding pass ; passport ; suitcase | boarding pass | Boarding pass é cartão de embarque.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: At the Hotel
+Modulo: 6
+Tema: No hotel
+Objetivos: Fazer check-in; informar o nome e pedir informações básicas.
+Video: https://www.youtube.com/results?search_query=English+A1+At+the+Hotel+lesson
+TituloLeitura: At the Hotel
+Reading: Hello, I have a reservation for two nights. My name is Lucas Silva.
+Traducao: Olá, tenho uma reserva para duas noites. Meu nome é Lucas Silva.
+Listening: Receptionist: Do you have a reservation? Guest: Yes, I do. It's under Lucas Silva.
+Speaking:
+I have a reservation. | Tenho uma reserva. | Acentue reservation.
+What time is breakfast? | A que horas é o café da manhã? | Entonação de pergunta.
+Writing: Escreva um diálogo curto de check-in em um hotel.
+ModeloEscrita: A: Do you have a reservation? B: Yes, under Ana Costa.
+Grammar: Have – Reservations
+Formula: I have + noun; Do you have...?
+Explicacao: Usamos have para informar que temos uma reserva e do you have para perguntar.
+Vocabulary:
+reservation | reserva | /ˌrez.ɚˈveɪ.ʃən/ | noun | I have a reservation.
+room | quarto | /ruːm/ | noun | My room is number ten.
+key | chave | /kiː/ | noun | Here is your key.
+Exercises:
+Como dizer 'Tenho uma reserva'? | I have a reservation ; I am reservation ; I reservation | I have a reservation | Have significa ter.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Body Parts
+Modulo: 6
+Tema: Partes do corpo
+Objetivos: Nomear partes do corpo; compreender descrições simples.
+Video: https://www.youtube.com/results?search_query=English+A1+Body+Parts+lesson
+TituloLeitura: Body Parts
+Reading: My head hurts, and my hands are cold. I need a warm jacket.
+Traducao: Minha cabeça dói e minhas mãos estão frias. Preciso de uma jaqueta quente.
+Listening: A: What's the matter? B: My stomach hurts.
+Speaking:
+My head hurts. | Minha cabeça dói. | Pronuncie head com clareza.
+I have two hands. | Tenho duas mãos. | Acentue hands.
+Writing: Escreva cinco partes do corpo em inglês e uma frase com cada uma.
+ModeloEscrita: My eyes are brown. My feet are cold.
+Grammar: Have and Body Parts
+Formula: I have + body part; body part + hurts
+Explicacao: Usamos have para falar de partes do corpo e hurts para indicar dor.
+Vocabulary:
+head | cabeça | /hed/ | noun | My head hurts.
+stomach | estômago/barriga | /ˈstʌm.ək/ | noun | My stomach hurts.
+shoulder | ombro | /ˈʃoʊl.dər/ | noun | My shoulder is sore.
+Exercises:
+Qual palavra significa 'ombro'? | shoulder ; stomach ; finger | shoulder | Shoulder significa ombro.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Basic Health Vocabulary
+Modulo: 6
+Tema: Vocabulário básico de saúde
+Objetivos: Descrever sintomas simples; pedir ajuda em uma situação cotidiana.
+Video: https://www.youtube.com/results?search_query=English+A1+Basic+Health+Vocabulary+lesson
+TituloLeitura: Basic Health Vocabulary
+Reading: I have a headache and a sore throat. I need to see a doctor.
+Traducao: Estou com dor de cabeça e dor de garganta. Preciso consultar um médico.
+Listening: Doctor: What's wrong? Patient: I have a fever and a cough.
+Speaking:
+I have a headache. | Estou com dor de cabeça. | Headache é uma palavra composta.
+I don't feel well. | Não estou me sentindo bem. | Use entonação natural.
+Writing: Escreva três frases para explicar como você está se sentindo.
+ModeloEscrita: I have a cough. I feel tired today.
+Grammar: Have – Symptoms
+Formula: I have + symptom; I feel + adjective
+Explicacao: Usamos have com sintomas como headache e cough; feel com estados físicos.
+Vocabulary:
+headache | dor de cabeça | /ˈhed.eɪk/ | noun | I have a headache.
+fever | febre | /ˈfiː.vər/ | noun | She has a fever.
+cough | tosse | /kɔːf/ | noun | He has a cough.
+Exercises:
+Qual expressão significa 'dor de garganta'? | sore throat ; sore foot ; headache | sore throat | Sore throat significa dor de garganta.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Imperatives and Instructions
+Modulo: 6
+Tema: Imperativos e instruções
+Objetivos: Compreender comandos; dar instruções curtas e educadas.
+Video: https://www.youtube.com/results?search_query=English+A1+Imperatives+and+Instructions+lesson
+TituloLeitura: Imperatives and Instructions
+Reading: The teacher says: Listen carefully, repeat the words, and write your answers.
+Traducao: O professor diz: Escute com atenção, repita as palavras e escreva suas respostas.
+Listening: Teacher: Please sit down and open your books. Students: Okay!
+Speaking:
+Please listen. | Por favor, escute. | Use tom gentil.
+Don't worry. | Não se preocupe. | O don't inicia a forma negativa.
+Writing: Escreva cinco instruções que um professor pode dar em sala.
+ModeloEscrita: Open your notebook. Read the text. Don't talk.
+Grammar: Imperatives – Affirmative and Negative
+Formula: Base verb; don't + base verb
+Explicacao: O imperativo afirmativo usa o verbo na forma base; o negativo usa don't antes dele.
+Vocabulary:
+listen | escutar | /ˈlɪs.ən/ | verb | Listen to the teacher.
+repeat | repetir | /rɪˈpiːt/ | verb | Repeat the sentence.
+carefully | cuidadosamente | /ˈker.fəl.i/ | adverb | Listen carefully.
+Exercises:
+Como formar uma instrução negativa? | not + verb ; don't + base verb ; doesn't + verb | don't + base verb | Don't forma o imperativo negativo.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Demonstratives – This, That, These, Those
+Modulo: 6
+Tema: Demonstrativos
+Objetivos: Apontar objetos próximos e distantes; distinguir singular e plural.
+Video: https://www.youtube.com/results?search_query=English+A1+Demonstratives+%E2%80%93+This%2C+That%2C+These%2C+Those+lesson
+TituloLeitura: Demonstratives – This, That, These, Those
+Reading: This is my cup. That is your bag. These are my books, and those are your shoes.
+Traducao: Esta é minha xícara. Aquela é sua bolsa. Estes são meus livros e aqueles são seus sapatos.
+Listening: A: What are those? B: Those are my keys.
+Speaking:
+This is my pen. | Esta é minha caneta. | This indica singular próximo.
+Those are your shoes. | Aqueles são seus sapatos. | Those indica plural distante.
+Writing: Escreva quatro frases usando os quatro demonstrativos.
+ModeloEscrita: This is a chair. Those are windows.
+Grammar: Demonstratives
+Formula: this/that + singular; these/those + plural
+Explicacao: This e these indicam proximidade; that e those indicam distância.
+Vocabulary:
+this | este/esta | /ðɪs/ | pronoun | This is my book.
+that | aquele/aquela | /ðæt/ | pronoun | That is your car.
+those | aqueles/aquelas | /ðoʊz/ | pronoun | Those are my shoes.
+Exercises:
+Qual demonstrativo indica plural distante? | these ; this ; those | those | Those indica plural distante.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Wh- Questions
+Modulo: 6
+Tema: Perguntas com Wh-
+Objetivos: Fazer perguntas básicas; obter informações sobre pessoas e lugares.
+Video: https://www.youtube.com/results?search_query=English+A1+Wh-+Questions+lesson
+TituloLeitura: Wh- Questions
+Reading: Where do you live? What do you do? When do you study English?
+Traducao: Onde você mora? O que você faz? Quando estuda inglês?
+Listening: A: Where are you from? B: I'm from Brazil. A: What is your job? B: I'm a teacher.
+Speaking:
+What is your name? | Qual é seu nome? | Dê ênfase em what.
+Where is the station? | Onde fica a estação? | Suba a entonação levemente.
+Writing: Crie seis perguntas usando what, where, when, who, why e how.
+ModeloEscrita: What is your favorite food? Where do you work?
+Grammar: Wh- Questions – Word Order
+Formula: Wh-word + auxiliary/be + subject + verb?
+Explicacao: As palavras interrogativas aparecem no início da pergunta e pedem informações específicas.
+Vocabulary:
+what | o que/qual | /wʌt/ | question word | What is your name?
+where | onde | /wer/ | question word | Where do you live?
+when | quando | /wen/ | question word | When is your class?
+Exercises:
+Qual palavra usamos para perguntar 'onde'? | who ; where ; when | where | Where pergunta lugar.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Everyday English Conversations
+Modulo: 6
+Tema: Conversas do cotidiano
+Objetivos: Participar de diálogos simples; combinar cumprimentos, perguntas e respostas.
+Video: https://www.youtube.com/results?search_query=English+A1+Everyday+English+Conversations+lesson
+TituloLeitura: Everyday English Conversations
+Reading: At the bus stop, Ana meets Peter. They greet each other and talk about work and the weather.
+Traducao: No ponto de ônibus, Ana encontra Peter. Eles se cumprimentam e conversam sobre trabalho e clima.
+Listening: Ana: Good morning, Peter! Peter: Hi, Ana. How are you? Ana: I'm fine, thanks. And you?
+Speaking:
+How's it going? | Como vão as coisas? | Use tom informal.
+See you later! | Até mais! | Faça a entonação descer no final.
+Writing: Crie um diálogo de seis falas sobre um encontro casual.
+ModeloEscrita: A: Hi! How are you? B: I'm great. Where are you going?
+Grammar: Review – Greetings and Questions
+Formula: Greeting + question + short answer
+Explicacao: Conversas simples combinam expressões de cumprimento, perguntas curtas e respostas diretas.
+Vocabulary:
+later | mais tarde | /ˈleɪ.t̬ər/ | adverb | See you later.
+weather | clima | /ˈweð.ər/ | noun | The weather is nice.
+again | novamente | /əˈɡen/ | adverb | Nice to see you again.
+Exercises:
+Qual expressão significa 'Até mais'? | See you later ; Good night ; Excuse me | See you later | É uma despedida informal.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: A1 Final Review and Speaking Test
+Modulo: 6
+Tema: Revisão final A1 e avaliação oral
+Objetivos: Revisar apresentações, rotinas e preferências; falar sobre si com frases simples.
+Video: https://www.youtube.com/results?search_query=English+A1+A1+Final+Review+and+Speaking+Test+lesson
+TituloLeitura: A1 Final Review and Speaking Test
+Reading: Hello! My name is Lucas. I'm from Brazil. I work in an office, and I study English every day.
+Traducao: Olá! Meu nome é Lucas. Sou do Brasil. Trabalho em um escritório e estudo inglês todos os dias.
+Listening: Examiner: Tell me about yourself. Student: My name is Ana. I'm Brazilian. I live in Curitiba and I like music.
+Speaking:
+Let me introduce myself. | Deixe-me apresentar. | Fale pausadamente.
+Thank you for your time. | Obrigado(a) pelo seu tempo. | Finalize com entonação cordial.
+Writing: Grave uma apresentação de 45 a 60 segundos sobre você, sua família, rotina e gostos.
+ModeloEscrita: Hello! My name is Ana. I'm 25 years old. I live in Brazil. I like reading and music.
+Grammar: A1 Review – Core Structures
+Formula: To be + present simple + can + like + basic questions
+Explicacao: Nesta revisão, o aluno combina estruturas essenciais do A1 para comunicar informações pessoais e situações cotidianas.
+Vocabulary:
+introduce | apresentar | /ˌɪn.trəˈduːs/ | verb | Let me introduce myself.
+review | revisão | /rɪˈvjuː/ | noun/verb | Let's review the lesson.
+confident | confiante | /ˈkɑːn.fə.dənt/ | adjective | Speak with confidence.
+Exercises:
+Qual frase é uma apresentação pessoal correta? | I name Ana ; My name is Ana and I'm from Brazil ; Me Ana Brazil | My name is Ana and I'm from Brazil | A frase usa estruturas básicas corretas.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Present Continuous – Actions Now
+Modulo: 6
+Tema: Presente contínuo – ações do momento
+Objetivos: Descrever ações acontecendo agora; perguntar o que alguém está fazendo.
+Video: https://www.youtube.com/results?search_query=English+A1+Present+Continuous+%E2%80%93+Actions+Now+lesson
+TituloLeitura: Present Continuous – Actions Now
+Reading: It is Saturday afternoon. Ana is studying English, and her brother is watching television.
+Traducao: É sábado à tarde. Ana está estudando inglês e seu irmão está assistindo à televisão.
+Listening: A: What are you doing? B: I'm doing my homework. A: Is your brother studying? B: No, he is watching TV.
+Speaking:
+I'm learning English. | Estou aprendendo inglês. | Dê ênfase em learning.
+What are they doing? | O que eles estão fazendo? | Suba a entonação no final.
+Writing: Descreva três ações que estão acontecendo ao seu redor.
+ModeloEscrita: I'm sitting at my desk. My family is watching TV.
+Grammar: Present Continuous – Affirmative and Questions
+Formula: Subject + am/is/are + verb-ing
+Explicacao: Usamos o presente contínuo para ações que estão acontecendo agora ou neste período.
+Vocabulary:
+studying | estudando | /ˈstʌd.i.ɪŋ/ | verb | She is studying English.
+watching | assistindo | /ˈwɑː.tʃɪŋ/ | verb | He is watching TV.
+doing | fazendo | /ˈduː.ɪŋ/ | verb | What are you doing?
+Exercises:
+Complete: They ___ playing soccer now. | is ; are ; am | are | They é acompanhado por are.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
+
+[A1 | Jornada]
+Titulo: Possessive 's and Family
+Modulo: 6
+Tema: Possessivo com 's e família
+Objetivos: Indicar relações e posse; falar sobre objetos de familiares.
+Video: https://www.youtube.com/results?search_query=English+A1+Possessive+%27s+and+Family+lesson
+TituloLeitura: Possessive 's and Family
+Reading: This is Maria's phone. Her brother's name is Daniel, and their parents' house is small.
+Traducao: Este é o telefone da Maria. O nome do irmão dela é Daniel e a casa dos pais deles é pequena.
+Listening: A: Whose bag is this? B: It's Ana's bag. A: And whose keys are these? B: They are Pedro's.
+Speaking:
+It's my father's car. | É o carro do meu pai. | O 's indica posse.
+Whose book is this? | De quem é este livro? | Destaque whose.
+Writing: Escreva quatro frases indicando a quem pertencem objetos de sua família.
+ModeloEscrita: This is my mother's bag. These are my brother's shoes.
+Grammar: Possessive 's and Whose
+Formula: Name + 's + noun; Whose + noun + is this?
+Explicacao: Acrescentamos 's ao nome do possuidor para indicar posse. Whose pergunta a quem algo pertence.
+Vocabulary:
+whose | de quem | /huːz/ | question word | Whose phone is this?
+father's | do pai | /ˈfɑː.ðərz/ | possessive | This is my father's car.
+owner | dono(a) | /ˈoʊ.nər/ | noun | Who is the owner?
+Exercises:
+Como dizer 'o livro da Ana'? | Ana book ; Ana's book ; Anas book | Ana's book | Acrescentamos 's ao nome para indicar posse.
+HTML: <h3>Dica Prática</h3><p>Pratique o vocabulário em voz alta e crie pelo menos uma frase pessoal usando a estrutura da aula.</p>
+Ordem: video, reading, listening, speaking, writing, grammar, vocabulary, exercises
+---
