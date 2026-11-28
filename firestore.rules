@@ -51,6 +51,10 @@ service cloud.firestore {
       return val is string && val.size() >= 2 && val.size() <= 6 && val in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'SPEC', 'KIDS'];
     }
 
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
     // =========================================================================
     // VALIDATION BLUEPRINTS (Anti-Update-Gap)
     // =========================================================================
@@ -148,18 +152,52 @@ service cloud.firestore {
 
     function isValidCustomLesson(data, lessonId) {
       return data.keys().hasAll([
-          'lessonId', 'courseId', 'cefr', 'title',
+          'lessonId', 'courseId', 'category', 'levelId',
+          'moduleNumber', 'lessonNumber', 'cefr', 'title',
           'grammarTopic', 'isPublished', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'lessonId', 'courseId', 'cefr', 'title',
-          'grammarTopic', 'isPublished', 'createdAt', 'updatedAt'
+          'lessonId', 'courseId', 'category', 'levelId',
+          'moduleNumber', 'lessonNumber', 'cefr', 'title',
+          'theme', 'grammarTopic', 'grammarFormula', 'grammarNotePt',
+          'readingHeadline', 'readingText', 'readingPt',
+          'listeningDialogue', 'writingPromptPt', 'writingModelAnswer',
+          'videoUrl', 'youtubeUrl', 'audioUrl', 'transcription', 'htmlContent',
+          'sectionOrder', 'hiddenSections', 'customObjectives',
+          'focusVocab', 'materials', 'customSpeaking', 'customQuiz',
+          'isFreePreview', 'isPublished', 'createdAt', 'updatedAt'
         ])
         && data.lessonId is string && data.lessonId == lessonId && isValidId(data.lessonId)
         && data.courseId is string && data.courseId.size() >= 2 && data.courseId.size() <= 64
+        && data.category is string && data.category in ['main_journey', 'business', 'biblical', 'kids']
+        && data.levelId is string && data.levelId.size() >= 1 && data.levelId.size() <= 32
+        && data.moduleNumber is number && data.moduleNumber >= 1 && data.moduleNumber <= 500
+        && data.lessonNumber is number && data.lessonNumber >= 1 && data.lessonNumber <= 5000
         && isValidLessonCefr(data.cefr)
-        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
-        && data.grammarTopic is string && data.grammarTopic.size() >= 2 && data.grammarTopic.size() <= 160
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.grammarTopic is string && data.grammarTopic.size() >= 1 && data.grammarTopic.size() <= 160
+        && isOptionalString(data, 'theme', 160)
+        && isOptionalString(data, 'grammarFormula', 240)
+        && isOptionalString(data, 'grammarNotePt', 4000)
+        && isOptionalString(data, 'readingHeadline', 180)
+        && isOptionalString(data, 'readingText', 15000)
+        && isOptionalString(data, 'readingPt', 15000)
+        && isOptionalString(data, 'listeningDialogue', 15000)
+        && isOptionalString(data, 'writingPromptPt', 2000)
+        && isOptionalString(data, 'writingModelAnswer', 4000)
+        && isOptionalString(data, 'videoUrl', 2048)
+        && isOptionalString(data, 'youtubeUrl', 2048)
+        && isOptionalString(data, 'audioUrl', 2048)
+        && isOptionalString(data, 'transcription', 20000)
+        && isOptionalString(data, 'htmlContent', 40000)
+        && (!('sectionOrder' in data) || (data.sectionOrder is list && data.sectionOrder.size() <= 8 && (data.sectionOrder.size() == 0 || data.sectionOrder[0] is string) && data.sectionOrder.hasOnly(['video', 'reading', 'listening', 'speaking', 'writing', 'grammar', 'vocabulary', 'exercises'])))
+        && (!('hiddenSections' in data) || (data.hiddenSections is list && data.hiddenSections.size() <= 8 && (data.hiddenSections.size() == 0 || data.hiddenSections[0] is string) && data.hiddenSections.hasOnly(['video', 'reading', 'listening', 'speaking', 'writing', 'grammar', 'vocabulary', 'exercises'])))
+        && (!('customObjectives' in data) || (data.customObjectives is list && data.customObjectives.size() <= 10 && (data.customObjectives.size() == 0 || data.customObjectives[0] is string)))
+        && (!('focusVocab' in data) || (data.focusVocab is list && data.focusVocab.size() <= 40 && (data.focusVocab.size() == 0 || data.focusVocab[0] is map)))
+        && (!('materials' in data) || (data.materials is list && data.materials.size() <= 15 && (data.materials.size() == 0 || data.materials[0] is map)))
+        && (!('customSpeaking' in data) || data.customSpeaking is map)
+        && (!('customQuiz' in data) || (data.customQuiz is list && data.customQuiz.size() <= 40 && (data.customQuiz.size() == 0 || data.customQuiz[0] is map)))
+        && (!('isFreePreview' in data) || data.isFreePreview is bool)
         && data.isPublished is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -319,7 +357,7 @@ service cloud.firestore {
     // =========================================================================
     match /customLessons/{lessonId} {
       allow get: if isValidId(lessonId) && (resource.data.isPublished == true || isAdmin());
-      allow list: if resource.data.isPublished == true;
+      allow list: if resource.data.isPublished == true || isBootstrapAdmin();
 
       allow create: if isValidId(lessonId)
         && isValidCustomLesson(incoming(), lessonId)

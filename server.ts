@@ -2633,8 +2633,11 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     return '';
   }
 
-  function insertCustomLessonRecord(body: Record<string, unknown>, now: string): string {
-    const id = `custom-${crypto.randomBytes(4).toString('hex')}`;
+  function insertCustomLessonRecord(body: Record<string, unknown>, now: string, preserveId = false): string {
+    const rawId = preserveId && typeof body.id === 'string' ? body.id.trim() : '';
+    const id = rawId && /^[a-zA-Z0-9_\-]{3,128}$/.test(rawId)
+      ? rawId
+      : `custom-${crypto.randomBytes(4).toString('hex')}`;
     const defaultVocab = [
       ['fluency', 'fluência', '/ˈfluː.ən.si/', 'noun', 'Daily reading strengthens natural fluency.'],
       ['clarity', 'clareza', '/ˈklær.ə.ti/', 'noun', 'Aim for clarity in every conversation.'],
@@ -2723,7 +2726,40 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
         video_url, youtube_url, audio_url, transcription, html_content, materials_json, objectives_json,
         section_order_json, hidden_sections_json, speaking_json, exercises_json,
         is_free_preview, is_published, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        course_id = excluded.course_id,
+        category = excluded.category,
+        level_id = excluded.level_id,
+        module_number = excluded.module_number,
+        lesson_number = excluded.lesson_number,
+        title = excluded.title,
+        cefr = excluded.cefr,
+        theme = excluded.theme,
+        grammar_topic = excluded.grammar_topic,
+        grammar_formula = excluded.grammar_formula,
+        grammar_note_pt = excluded.grammar_note_pt,
+        reading_headline = excluded.reading_headline,
+        reading_text = excluded.reading_text,
+        reading_pt = excluded.reading_pt,
+        listening_dialogue = excluded.listening_dialogue,
+        writing_prompt_pt = excluded.writing_prompt_pt,
+        writing_model_answer = excluded.writing_model_answer,
+        focus_vocab_json = excluded.focus_vocab_json,
+        video_url = excluded.video_url,
+        youtube_url = excluded.youtube_url,
+        audio_url = excluded.audio_url,
+        transcription = excluded.transcription,
+        html_content = excluded.html_content,
+        materials_json = excluded.materials_json,
+        objectives_json = excluded.objectives_json,
+        section_order_json = excluded.section_order_json,
+        hidden_sections_json = excluded.hidden_sections_json,
+        speaking_json = excluded.speaking_json,
+        exercises_json = excluded.exercises_json,
+        is_free_preview = excluded.is_free_preview,
+        is_published = excluded.is_published,
+        updated_at = excluded.updated_at`
     ).run(
       id,
       courseId,
@@ -2821,17 +2857,45 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     });
 
     const ids = runBatch(lessons);
-    res.status(201).json({ ok: true, count: ids.length, ids });
+    const createdLessons = ids
+      .map((createdId) => db.prepare('SELECT * FROM custom_lessons WHERE id = ?').get(createdId) as Record<string, unknown> | undefined)
+      .filter((r): r is Record<string, unknown> => Boolean(r))
+      .map(mapCustomLessonRow);
+    res.status(201).json({ ok: true, count: ids.length, ids, lessons: createdLessons });
+  });
+
+  // Idempotent restore/sync endpoint (preserves exact IDs after serverless cold starts)
+  app.post('/api/admin/custom-lessons/sync', requireAdmin, (req, res) => {
+    const { lessons } = (req.body || {}) as { lessons?: Record<string, unknown>[] };
+    if (!Array.isArray(lessons) || lessons.length === 0) {
+      res.json({ ok: true, synced: 0 });
+      return;
+    }
+    const now = new Date().toISOString();
+    const runSync = db.transaction((items: Record<string, unknown>[]) => {
+      let synced = 0;
+      for (const item of items.slice(0, 500)) {
+        if (!item || typeof item !== 'object') continue;
+        insertCustomLessonRecord(item, now, true);
+        synced += 1;
+      }
+      return synced;
+    });
+    const synced = runSync(lessons);
+    res.json({ ok: true, synced });
   });
 
   app.put('/api/admin/custom-lessons/:id', requireAdmin, (req, res) => {
     const id = req.params.id;
     const existing = db.prepare('SELECT * FROM custom_lessons WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    const b = (req.body || {}) as Record<string, unknown>;
     if (!existing) {
-      res.status(404).json({ error: 'Aula personalizada não encontrada.' });
+      const now = new Date().toISOString();
+      const restoredId = insertCustomLessonRecord({ ...b, id }, now, true);
+      const restoredRow = db.prepare('SELECT * FROM custom_lessons WHERE id = ?').get(restoredId) as Record<string, unknown>;
+      res.json({ ok: true, lesson: mapCustomLessonRow(restoredRow) });
       return;
     }
-    const b = (req.body || {}) as Record<string, unknown>;
     const validSectionKeys = new Set(['video', 'reading', 'listening', 'speaking', 'writing', 'grammar', 'vocabulary', 'exercises']);
     db.prepare(
       `UPDATE custom_lessons
@@ -2888,7 +2952,8 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       new Date().toISOString(),
       id
     );
-    res.json({ ok: true });
+    const updatedRow = db.prepare('SELECT * FROM custom_lessons WHERE id = ?').get(id) as Record<string, unknown>;
+    res.json({ ok: true, lesson: mapCustomLessonRow(updatedRow) });
   });
 
   app.delete('/api/admin/custom-lessons/:id', requireAdmin, (req, res) => {

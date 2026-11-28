@@ -7,6 +7,8 @@ import {
   getSavedLastRoute,
   getStoredToken,
   getStoredViewAsStudent,
+  getVaultCustomLessons,
+  mergeCustomLessonSources,
   setCachedDashboard,
   setSavedLastRoute,
   setStoredToken,
@@ -14,6 +16,7 @@ import {
 } from '../lib/api';
 import {
   auth,
+  fetchPublishedCustomLessonsFromFirestore,
   googleProvider,
   subscribeUserProfile,
   syncDashboardToFirestore,
@@ -86,7 +89,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(() =>
     getStoredToken() ? getCachedDashboard() : null
   );
-  const [customLessons, setCustomLessons] = useState<LessonSeed[]>([]);
+  const [customLessons, setCustomLessons] = useState<LessonSeed[]>(() =>
+    mergeCustomLessonSources([getVaultCustomLessons()], false)
+  );
   const [loading, setLoading] = useState<boolean>(() => {
     const hasTok = Boolean(getStoredToken());
     const hasCache = Boolean(getCachedDashboard());
@@ -158,12 +163,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshCustomLessons = useCallback(async () => {
-    try {
-      const data = await apiRequest<{ lessons: LessonSeed[] }>('/api/custom-lessons', { token: null });
-      setCustomLessons(data.lessons || []);
-    } catch {
-      // ignore if offline
-    }
+    const [apiRes, cloudLessons] = await Promise.all([
+      apiRequest<{ lessons: LessonSeed[] }>('/api/custom-lessons', { token: null })
+        .then((d) => d.lessons || [])
+        .catch(() => [] as LessonSeed[]),
+      fetchPublishedCustomLessonsFromFirestore().catch(() => [] as LessonSeed[]),
+    ]);
+    const vaultPublished = getVaultCustomLessons();
+    const merged = mergeCustomLessonSources([vaultPublished, apiRes, cloudLessons], false);
+    setCustomLessons(merged);
   }, []);
 
   const refreshDashboard = useCallback(async () => {

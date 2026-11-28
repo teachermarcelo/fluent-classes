@@ -242,7 +242,7 @@
     },
     "CustomLesson": {
       "title": "CustomLesson",
-      "description": "Admin-authored supplemental English lesson.",
+      "description": "Admin-authored supplemental English lesson with full modular blocks.",
       "type": "object",
       "properties": {
         "lessonId": {
@@ -254,19 +254,120 @@
           "type": "string",
           "maxLength": 64
         },
+        "category": {
+          "type": "string",
+          "enum": ["main_journey", "business", "biblical", "kids"]
+        },
+        "levelId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "moduleNumber": {
+          "type": "number"
+        },
+        "lessonNumber": {
+          "type": "number"
+        },
         "cefr": {
           "type": "string",
           "enum": ["A1", "A2", "B1", "B2", "C1", "C2", "SPEC", "KIDS"]
         },
         "title": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "theme": {
+          "type": "string",
           "maxLength": 160
         },
         "grammarTopic": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 1,
           "maxLength": 160
+        },
+        "grammarFormula": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "grammarNotePt": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "readingHeadline": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "readingText": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "readingPt": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "listeningDialogue": {
+          "type": "string",
+          "maxLength": 15000
+        },
+        "writingPromptPt": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "writingModelAnswer": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "audioUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "transcription": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "htmlContent": {
+          "type": "string",
+          "maxLength": 40000
+        },
+        "sectionOrder": {
+          "type": "array",
+          "description": "Ordered list of modular lesson section keys (max 8)."
+        },
+        "hiddenSections": {
+          "type": "array",
+          "description": "Hidden modular lesson section keys (max 8)."
+        },
+        "customObjectives": {
+          "type": "array",
+          "description": "Custom learning objectives (max 10)."
+        },
+        "focusVocab": {
+          "type": "array",
+          "description": "Structured vocabulary maps (max 40)."
+        },
+        "materials": {
+          "type": "array",
+          "description": "Supplementary material link maps (max 15)."
+        },
+        "customSpeaking": {
+          "type": "object",
+          "description": "Optional custom speaking phrases and roleplay map."
+        },
+        "customQuiz": {
+          "type": "array",
+          "description": "Optional custom multiple-choice exercise maps (max 40)."
+        },
+        "isFreePreview": {
+          "type": "boolean"
         },
         "isPublished": {
           "type": "boolean"
@@ -283,6 +384,10 @@
       "required": [
         "lessonId",
         "courseId",
+        "category",
+        "levelId",
+        "moduleNumber",
+        "lessonNumber",
         "cefr",
         "title",
         "grammarTopic",

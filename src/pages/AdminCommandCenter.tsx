@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Cloud,
   Code2,
   Copy,
   CreditCard,
@@ -43,11 +44,27 @@ import {
   Video,
   Youtube,
 } from 'lucide-react';
+import { signInWithPopup } from 'firebase/auth';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AppLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { getFullLesson } from '../data/curriculum/lessonEngine';
-import { apiRequest } from '../lib/api';
+import {
+  apiRequest,
+  getVaultCustomLessons,
+  mergeCustomLessonSources,
+  removeVaultCustomLesson,
+  saveVaultCustomLessons,
+  upsertVaultCustomLessons,
+} from '../lib/api';
+import {
+  auth,
+  deleteCustomLessonFromFirestore,
+  fetchAllCustomLessonsFromFirestore,
+  googleProvider,
+  isVerifiedBootstrapAdmin,
+  saveCustomLessonToFirestore,
+} from '../lib/firebase';
 import {
   DEFAULT_LESSON_SECTION_ORDER,
   type CEFRLevel,
@@ -329,7 +346,7 @@ function buildPreviewSeed(form: SingleLessonFormState): LessonSeed {
 }
 
 export function AdminCommandCenter() {
-  const { profile, setViewAsStudent, refreshCustomLessons, refreshDashboard, logout, navigate } = useAuth();
+  const { profile, firebaseUser, refreshCustomLessons, refreshDashboard, logout, navigate } = useAuth();
   const [tab, setTabState] = useState<AdminTab>(() => {
     try {
       const saved = localStorage.getItem('fluent_immersion_admin_tab') as AdminTab | null;
@@ -344,7 +361,7 @@ export function AdminCommandCenter() {
   const [contentSubTab, setContentSubTabState] = useState<ContentSubTab>(() => {
     try {
       const saved = localStorage.getItem('fluent_immersion_admin_subtab') as ContentSubTab | null;
-      if (saved && ['single', 'bulk', 'list'].includes(saved)) {
+      if (saved && ['single', 'bulk', 'manage'].includes(saved)) {
         return saved;
       }
     } catch {
@@ -374,7 +391,8 @@ export function AdminCommandCenter() {
   const [overview, setOverview] = useState<any>(null);
   const [students, setStudents] = useState<any[]>([]);
   const [studentQuery, setStudentQuery] = useState('');
-  const [customLessons, setCustomLessons] = useState<LessonSeed[]>([]);
+  const [customLessons, setCustomLessons] = useState<LessonSeed[]>(() => getVaultCustomLessons());
+  const [cloudSyncing, setCloudSyncing] = useState(false);
   const [manageFilterCat, setManageFilterCat] = useState<'all' | CourseCategory>('all');
   const [manageFilterCefr, setManageFilterCefr] = useState<string>('all');
   const [manageFilterStatus, setManageFilterStatus] = useState<'all' | 'published' | 'hidden'>('all');
@@ -411,8 +429,29 @@ export function AdminCommandCenter() {
   const [pwdBusy, setPwdBusy] = useState(false);
   const [pwdFeedback, setPwdFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Single Creator Form + Modular Block Accordion state
-  const [singleForm, setSingleForm] = useState<SingleLessonFormState>(EMPTY_SINGLE_FORM);
+  // Single Creator Form + Modular Block Accordion state (auto-persisted draft across reloads/switches)
+  const [singleForm, setSingleForm] = useState<SingleLessonFormState>(() => {
+    try {
+      const raw = localStorage.getItem('fluent_immersion_admin_single_draft');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<SingleLessonFormState>;
+        if (parsed && typeof parsed === 'object') {
+          return {
+            ...EMPTY_SINGLE_FORM,
+            ...parsed,
+            sectionOrder:
+              Array.isArray(parsed.sectionOrder) && parsed.sectionOrder.length > 0
+                ? parsed.sectionOrder
+                : [...DEFAULT_LESSON_SECTION_ORDER],
+            hiddenSections: Array.isArray(parsed.hiddenSections) ? parsed.hiddenSections : [],
+          };
+        }
+      }
+    } catch {
+      // ignore malformed draft
+    }
+    return EMPTY_SINGLE_FORM;
+  });
   const [expandedBlocks, setExpandedBlocks] = useState<Record<LessonSectionKey, boolean>>({
     video: true,
     reading: true,
@@ -425,7 +464,7 @@ export function AdminCommandCenter() {
   });
   const [savingSingle, setSavingSingle] = useState(false);
 
-  // Bulk Creator State + Prompt Template + File Upload
+  // Bulk Creator State + Prompt Template + File Upload (auto-persisted draft across reloads)
   const [bulkMode, setBulkMode] = useState<BulkCreateMode>('complete');
   const [bulkCategory, setBulkCategory] = useState<CourseCategory>('main_journey');
   const [bulkCefr, setBulkCefr] = useState<CEFRLevel>('A1');
@@ -433,7 +472,13 @@ export function AdminCommandCenter() {
   const [bulkStartNumber, setBulkStartNumber] = useState<number>(61);
   const [bulkPublished, setBulkPublished] = useState<boolean>(true);
   const [bulkFreePreview, setBulkFreePreview] = useState<boolean>(false);
-  const [bulkRawText, setBulkRawText] = useState<string>('');
+  const [bulkRawText, setBulkRawText] = useState<string>(() => {
+    try {
+      return localStorage.getItem('fluent_immersion_admin_bulk_draft') || '';
+    } catch {
+      return '';
+    }
+  });
   const [savingBulk, setSavingBulk] = useState<boolean>(false);
   const [promptTab, setPromptTab] = useState<PromptTemplateKey>('blocks');
   const [showPromptHelper, setShowPromptHelper] = useState<boolean>(true);
@@ -444,21 +489,49 @@ export function AdminCommandCenter() {
   const [previewFullLesson, setPreviewFullLesson] = useState<FullLesson | null>(null);
 
   const [feedback, setFeedback] = useState<string | null>(null);
+  const isCloudAdminConnected = isVerifiedBootstrapAdmin() && Boolean(firebaseUser);
+
+  // Auto-save Single Lesson in-progress draft so leaving/reloading never loses work
+  useEffect(() => {
+    try {
+      localStorage.setItem('fluent_immersion_admin_single_draft', JSON.stringify(singleForm));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [singleForm]);
+
+  // Auto-save Bulk Lesson text draft so leaving/reloading never loses pasted content
+  useEffect(() => {
+    try {
+      if (bulkRawText) {
+        localStorage.setItem('fluent_immersion_admin_bulk_draft', bulkRawText);
+      } else {
+        localStorage.removeItem('fluent_immersion_admin_bulk_draft');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [bulkRawText]);
 
   const loadAll = async () => {
-    try {
-      const [ov, st, cl, py, mp] = await Promise.all([
-        apiRequest<any>('/api/admin/overview'),
-        apiRequest<{ students: any[] }>(`/api/admin/students?q=${encodeURIComponent(studentQuery)}`),
-        apiRequest<{ lessons: LessonSeed[] }>('/api/admin/custom-lessons'),
-        apiRequest<{ subscriptions: any[]; transactions: any[] }>('/api/admin/payments'),
-        apiRequest<any>('/api/admin/mercadopago/status').catch(() => null),
-      ]);
+    const results = await Promise.allSettled([
+      apiRequest<any>('/api/admin/overview'),
+      apiRequest<{ students: any[] }>(`/api/admin/students?q=${encodeURIComponent(studentQuery)}`),
+      apiRequest<{ lessons: LessonSeed[] }>('/api/admin/custom-lessons'),
+      apiRequest<{ subscriptions: any[]; transactions: any[] }>('/api/admin/payments'),
+      apiRequest<any>('/api/admin/mercadopago/status'),
+      fetchAllCustomLessonsFromFirestore(),
+    ]);
+
+    const ov = results[0].status === 'fulfilled' ? results[0].value : null;
+    const st = results[1].status === 'fulfilled' ? results[1].value : null;
+    const cl = results[2].status === 'fulfilled' ? results[2].value : null;
+    const py = results[3].status === 'fulfilled' ? results[3].value : null;
+    const mp = results[4].status === 'fulfilled' ? results[4].value : null;
+    const cloudLessons = results[5].status === 'fulfilled' ? results[5].value : [];
+
+    if (ov) {
       setOverview(ov);
-      setStudents(st.students || []);
-      setCustomLessons(cl.lessons || []);
-      setPayments(py);
-      setMpAdminStatus(mp);
       if (ov.settings) {
         setSettingsForm({
           minExamPassScore: ov.settings.minExamPassScore ?? 60,
@@ -467,8 +540,35 @@ export function AdminCommandCenter() {
           placementUnlocksLevel: Boolean(ov.settings.placementUnlocksLevel),
         });
       }
-    } catch {
-      // ignore if non-admin
+    }
+    if (st) setStudents(st.students || []);
+    if (py) setPayments(py);
+    if (mp) setMpAdminStatus(mp);
+
+    const serverLessons = cl?.lessons || [];
+    const vaultLessons = getVaultCustomLessons();
+    // Merge Vault + Server + Cloud Firestore (respecting deleted IDs)
+    const mergedAll = mergeCustomLessonSources([vaultLessons, serverLessons, cloudLessons], true);
+    setCustomLessons(mergedAll);
+    saveVaultCustomLessons(mergedAll);
+
+    // If serverless SQLite lost lessons on cold start, transparently restore them from Vault/Cloud
+    const serverIds = new Set(serverLessons.map((l) => l.id));
+    const missingOnServer = mergedAll.filter((l) => !serverIds.has(l.id));
+    if (missingOnServer.length > 0 && cl !== null) {
+      void apiRequest('/api/admin/custom-lessons/sync', {
+        method: 'POST',
+        body: { lessons: missingOnServer },
+      }).catch(() => {});
+    }
+
+    // If verified Google admin is connected, push any lessons missing in Cloud Firestore up to the cloud
+    if (isVerifiedBootstrapAdmin()) {
+      const cloudIds = new Set(cloudLessons.map((l) => l.id));
+      const missingInCloud = mergedAll.filter((l) => !cloudIds.has(l.id));
+      for (const item of missingInCloud) {
+        void saveCustomLessonToFirestore(item).catch(() => {});
+      }
     }
   };
 
@@ -476,7 +576,49 @@ export function AdminCommandCenter() {
     if (profile?.role === 'admin') {
       void loadAll();
     }
-  }, [profile?.role]);
+  }, [profile?.role, firebaseUser?.uid]);
+
+  const handleConnectAndSyncCloud = async () => {
+    setCloudSyncing(true);
+    setFeedback(null);
+    try {
+      if (!isVerifiedBootstrapAdmin()) {
+        await signInWithPopup(auth, googleProvider);
+      }
+      if (!isVerifiedBootstrapAdmin()) {
+        setFeedback('Entre com a conta Google do criador (marcellospropaganda@gmail.com) para ativar o salvamento na nuvem.');
+        return;
+      }
+      const cloudLessons = await fetchAllCustomLessonsFromFirestore().catch(() => [] as LessonSeed[]);
+      const mergedAll = mergeCustomLessonSources([getVaultCustomLessons(), customLessons, cloudLessons], true);
+      let syncedCount = 0;
+      for (const item of mergedAll) {
+        const ok = await saveCustomLessonToFirestore(item);
+        if (ok) syncedCount += 1;
+      }
+      setCustomLessons(mergedAll);
+      saveVaultCustomLessons(mergedAll);
+      if (mergedAll.length > 0) {
+        await apiRequest('/api/admin/custom-lessons/sync', {
+          method: 'POST',
+          body: { lessons: mergedAll },
+        }).catch(() => {});
+      }
+      await refreshCustomLessons();
+      setFeedback(`Backup na nuvem ativo! ${syncedCount} aula(s) sincronizadas permanentemente para todos os dispositivos e alunos.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('unauthorized-domain')) {
+        setFeedback('Para ativar o backup na nuvem via Google neste endereço, autorize o domínio em Authentication → Authorized domains no Firebase Console. Suas aulas continuam salvas localmente neste navegador.');
+      } else if (msg.includes('popup-closed-by-user')) {
+        setFeedback('Janela de login do Google fechada antes de concluir.');
+      } else {
+        setFeedback(msg || 'Não foi possível sincronizar na nuvem agora.');
+      }
+    } finally {
+      setCloudSyncing(false);
+    }
+  };
 
   const parsedBulkItems: BulkLessonDraft[] = useMemo(() => {
     if (!bulkRawText.trim()) return [];
@@ -720,23 +862,38 @@ export function AdminCommandCenter() {
         isPublished: singleForm.isPublished,
       };
 
+      let savedLesson: LessonSeed | null = null;
       if (singleForm.id) {
-        await apiRequest(`/api/admin/custom-lessons/${singleForm.id}`, {
+        const res = await apiRequest<{ ok: boolean; lesson?: LessonSeed }>(`/api/admin/custom-lessons/${singleForm.id}`, {
           method: 'PUT',
           body: payload,
         });
-        setFeedback('Aula atualizada e sincronizada no catálogo imediatamente!');
+        savedLesson = res.lesson || { ...buildPreviewSeed(singleForm), id: singleForm.id };
+        setFeedback('Aula atualizada e salva permanentemente!');
       } else {
-        await apiRequest('/api/admin/custom-lessons', {
+        const res = await apiRequest<{ id: string; ok: boolean; lesson?: LessonSeed }>('/api/admin/custom-lessons', {
           method: 'POST',
           body: payload,
         });
+        savedLesson = res.lesson || { ...buildPreviewSeed(singleForm), id: res.id };
         setFeedback(
-          `Nova aula registrada em ${CATEGORY_LABELS[singleForm.category]} (${meta.resolvedCefr}) com sucesso!`
+          `Nova aula salva em ${CATEGORY_LABELS[singleForm.category]} (${meta.resolvedCefr}) com sucesso!`
         );
       }
+
+      if (savedLesson) {
+        const updatedVault = upsertVaultCustomLessons([savedLesson]);
+        setCustomLessons(updatedVault);
+        void saveCustomLessonToFirestore(savedLesson).catch(() => {});
+      }
+
       setSingleForm(EMPTY_SINGLE_FORM);
-      await Promise.all([loadAll(), refreshCustomLessons()]);
+      try {
+        localStorage.removeItem('fluent_immersion_admin_single_draft');
+      } catch {
+        // ignore
+      }
+      await Promise.allSettled([loadAll(), refreshCustomLessons()]);
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Erro ao salvar aula.');
     } finally {
@@ -752,16 +909,29 @@ export function AdminCommandCenter() {
     setSavingBulk(true);
     setFeedback(null);
     try {
-      const res = await apiRequest<{ ok: boolean; count: number }>('/api/admin/custom-lessons/bulk', {
+      const res = await apiRequest<{ ok: boolean; count: number; lessons?: LessonSeed[] }>('/api/admin/custom-lessons/bulk', {
         method: 'POST',
         body: { lessons: parsedBulkItems },
       });
+      const createdLessons = res.lessons || [];
+      if (createdLessons.length > 0) {
+        const updatedVault = upsertVaultCustomLessons(createdLessons);
+        setCustomLessons(updatedVault);
+        for (const item of createdLessons) {
+          void saveCustomLessonToFirestore(item).catch(() => {});
+        }
+      }
       setBulkRawText('');
+      try {
+        localStorage.removeItem('fluent_immersion_admin_bulk_draft');
+      } catch {
+        // ignore
+      }
       setUploadedFileName(null);
       setFeedback(
-        `Registro garantido! ${res.count} aula(s) criadas em massa e direcionadas automaticamente aos níveis e categorias selecionados.`
+        `Registro garantido! ${res.count} aula(s) criadas em massa e salvas permanentemente nos níveis e categorias selecionados.`
       );
-      await Promise.all([loadAll(), refreshCustomLessons()]);
+      await Promise.allSettled([loadAll(), refreshCustomLessons()]);
       setContentSubTab('manage');
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Erro ao registrar aulas em massa.');
@@ -835,19 +1005,26 @@ export function AdminCommandCenter() {
 
   const handleToggleLessonPublish = async (lesson: LessonSeed) => {
     const nextState = !lesson.isPublished;
-    await apiRequest(`/api/admin/custom-lessons/${lesson.id}`, {
+    const res = await apiRequest<{ ok: boolean; lesson?: LessonSeed }>(`/api/admin/custom-lessons/${lesson.id}`, {
       method: 'PUT',
       body: { isPublished: nextState },
     });
+    const updatedLesson: LessonSeed = res.lesson || { ...lesson, isPublished: nextState };
+    const updatedVault = upsertVaultCustomLessons([updatedLesson]);
+    setCustomLessons(updatedVault);
+    void saveCustomLessonToFirestore(updatedLesson).catch(() => {});
     setFeedback(`Aula "${lesson.title}" agora está ${nextState ? 'PUBLICADA' : 'OCULTA'}.`);
-    await Promise.all([loadAll(), refreshCustomLessons()]);
+    await Promise.allSettled([loadAll(), refreshCustomLessons()]);
   };
 
   const handleDeleteLesson = async (id: string) => {
     await apiRequest(`/api/admin/custom-lessons/${id}`, { method: 'DELETE' });
+    const updatedVault = removeVaultCustomLesson(id);
+    setCustomLessons(updatedVault);
+    void deleteCustomLessonFromFirestore(id).catch(() => {});
     setConfirmDeleteId(null);
     setFeedback('Aula excluída permanentemente do catálogo.');
-    await Promise.all([loadAll(), refreshCustomLessons()]);
+    await Promise.allSettled([loadAll(), refreshCustomLessons()]);
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -1033,37 +1210,59 @@ export function AdminCommandCenter() {
         {/* TAB: CREATOR STUDIO (SINGLE + BULK + MANAGE) */}
         {tab === 'content' && (
           <div className="space-y-5">
-            {/* Sub-Tabs */}
-            <div className="flex flex-wrap gap-2 bg-[#131645] border border-indigo-400/25 p-1.5 rounded-2xl w-fit">
+            {/* Sub-Tabs + Cloud Backup Sync */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2 bg-[#131645] border border-indigo-400/25 p-1.5 rounded-2xl w-fit">
+                <button
+                  type="button"
+                  onClick={() => setContentSubTab('single')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                    contentSubTab === 'single' ? 'bg-violet-600 text-white' : 'text-indigo-300 hover:text-white'
+                  }`}
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{singleForm.id ? 'Editando Aula' : 'Criar Aula (Tudo Opcional)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setContentSubTab('bulk')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                    contentSubTab === 'bulk' ? 'bg-amber-400 text-[#140D33]' : 'text-indigo-300 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Criação em Massa (Ilimitada)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setContentSubTab('manage')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                    contentSubTab === 'manage' ? 'bg-cyan-600 text-white' : 'text-indigo-300 hover:text-white'
+                  }`}
+                >
+                  <Layers className="w-4 h-4" />
+                  <span>Aulas Criadas ({customLessons.length})</span>
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setContentSubTab('single')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                  contentSubTab === 'single' ? 'bg-violet-600 text-white' : 'text-indigo-300 hover:text-white'
+                disabled={cloudSyncing}
+                onClick={handleConnectAndSyncCloud}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 border transition-colors cursor-pointer ${
+                  isCloudAdminConnected
+                    ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/40 text-emerald-200'
+                    : 'bg-amber-400/15 hover:bg-amber-400/25 border-amber-400/45 text-amber-200'
                 }`}
               >
-                <Plus className="w-4 h-4" />
-                <span>{singleForm.id ? 'Editando Aula' : 'Criar Aula (Tudo Opcional)'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setContentSubTab('bulk')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                  contentSubTab === 'bulk' ? 'bg-amber-400 text-[#140D33]' : 'text-indigo-300 hover:text-white'
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Criação em Massa (Ilimitada)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setContentSubTab('manage')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                  contentSubTab === 'manage' ? 'bg-cyan-600 text-white' : 'text-indigo-300 hover:text-white'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>Aulas Criadas ({customLessons.length})</span>
+                <Cloud className="w-4 h-4" />
+                <span>
+                  {cloudSyncing
+                    ? 'Sincronizando na nuvem...'
+                    : isCloudAdminConnected
+                      ? 'Backup na Nuvem Ativo (Sincronizar)'
+                      : 'Ativar Backup na Nuvem (Google)'}
+                </span>
               </button>
             </div>
 

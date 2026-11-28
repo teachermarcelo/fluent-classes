@@ -1,9 +1,11 @@
-import type { DashboardPayload } from '../types/lms';
+import type { DashboardPayload, LessonSeed } from '../types/lms';
 
 const TOKEN_STORAGE_KEY = 'fluent_immersion_session_token';
 const DASHBOARD_CACHE_KEY = 'fluent_immersion_cached_dashboard';
 const LAST_ROUTE_KEY = 'fluent_immersion_last_route';
 const VIEW_AS_STUDENT_KEY = 'fluent_immersion_view_as_student';
+const CUSTOM_LESSONS_VAULT_KEY = 'fluent_immersion_custom_lessons_vault';
+const DELETED_LESSONS_KEY = 'fluent_immersion_deleted_lesson_ids';
 
 export class ApiError extends Error {
   status: number;
@@ -101,6 +103,88 @@ export function setStoredViewAsStudent(active: boolean, subscribed: boolean) {
   } catch {
     // ignore storage errors
   }
+}
+
+export function getDeletedLessonIds(): string[] {
+  try {
+    const raw = localStorage.getItem(DELETED_LESSONS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function markLessonIdDeleted(id: string) {
+  try {
+    const next = Array.from(new Set([...getDeletedLessonIds(), id])).slice(-500);
+    localStorage.setItem(DELETED_LESSONS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function unmarkLessonIdDeleted(id: string) {
+  try {
+    const next = getDeletedLessonIds().filter((item) => item !== id);
+    localStorage.setItem(DELETED_LESSONS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getVaultCustomLessons(): LessonSeed[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_LESSONS_VAULT_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as LessonSeed[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveVaultCustomLessons(lessons: LessonSeed[]) {
+  try {
+    localStorage.setItem(CUSTOM_LESSONS_VAULT_KEY, JSON.stringify(lessons.slice(0, 500)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function upsertVaultCustomLessons(incoming: LessonSeed[]): LessonSeed[] {
+  const map = new Map<string, LessonSeed>();
+  for (const existing of getVaultCustomLessons()) {
+    if (existing?.id) map.set(existing.id, existing);
+  }
+  for (const item of incoming) {
+    if (item?.id) {
+      unmarkLessonIdDeleted(item.id);
+      map.set(item.id, item);
+    }
+  }
+  const merged = Array.from(map.values());
+  saveVaultCustomLessons(merged);
+  return merged;
+}
+
+export function removeVaultCustomLesson(id: string): LessonSeed[] {
+  markLessonIdDeleted(id);
+  const next = getVaultCustomLessons().filter((l) => l.id !== id);
+  saveVaultCustomLessons(next);
+  return next;
+}
+
+export function mergeCustomLessonSources(sources: LessonSeed[][], includeHidden = false): LessonSeed[] {
+  const deleted = new Set(getDeletedLessonIds());
+  const byId = new Map<string, LessonSeed>();
+  for (const list of sources) {
+    for (const item of list) {
+      if (!item || !item.id || deleted.has(item.id)) continue;
+      if (!includeHidden && item.isPublished === false) continue;
+      byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values());
 }
 
 export async function apiRequest<T>(

@@ -1,22 +1,31 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
+  collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocFromServer,
+  getDocs,
   getFirestore,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   type Unsubscribe,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type {
   CEFRLevel,
   CertificateRecord,
+  CourseCategory,
+  CustomSpeakingData,
   DashboardPayload,
   LessonProgressRecord,
+  LessonSectionKey,
+  LessonSeed,
   UserProfile,
   VocabProgressRecord,
 } from '../types/lms';
@@ -407,3 +416,357 @@ export function subscribeUserProfile(
     }
   );
 }
+
+// ============================================================================
+// CLOUD FIRESTORE CUSTOM LESSONS PERSISTENCE (Permanent across Vercel cold starts)
+// ============================================================================
+const VALID_SECTION_KEYS: LessonSectionKey[] = [
+  'video',
+  'reading',
+  'listening',
+  'speaking',
+  'writing',
+  'grammar',
+  'vocabulary',
+  'exercises',
+];
+
+const VALID_CATEGORIES: CourseCategory[] = ['main_journey', 'business', 'biblical', 'kids'];
+
+export function isVerifiedBootstrapAdmin(): boolean {
+  const user = auth.currentUser;
+  return Boolean(
+    user &&
+      user.emailVerified &&
+      user.email &&
+      user.email.trim().toLowerCase() === BOOTSTRAP_ADMIN_EMAIL
+  );
+}
+
+function mapFirestoreDocToLessonSeed(docId: string, data: Record<string, unknown>): LessonSeed {
+  const category = VALID_CATEGORIES.includes(data.category as CourseCategory)
+    ? (data.category as CourseCategory)
+    : 'main_journey';
+  const cefr = normalizeLessonCefr(typeof data.cefr === 'string' ? data.cefr : 'A1');
+  const levelId = typeof data.levelId === 'string' && data.levelId.trim() ? data.levelId.trim() : `level-${cefr.toLowerCase()}`;
+  const moduleNumber = Math.max(1, Number(data.moduleNumber || 1));
+  const lessonNumber = Math.max(1, Number(data.lessonNumber || 1));
+
+  // Convert Firestore array of vocab maps back into [word, translation, ipa, pos, example] tuples
+  const rawVocab = Array.isArray(data.focusVocab) ? data.focusVocab : [];
+  const focusVocab: [string, string, string, string, string][] = rawVocab
+    .map((item) => {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const m = item as Record<string, unknown>;
+        return [
+          String(m.word || '').trim(),
+          String(m.translationPt || '').trim(),
+          String(m.ipa || '').trim(),
+          String(m.partOfSpeech || 'word').trim(),
+          String(m.exampleEn || '').trim(),
+        ] as [string, string, string, string, string];
+      }
+      return null;
+    })
+    .filter((v): v is [string, string, string, string, string] => Boolean(v && v[0]));
+
+  const sectionOrder = Array.isArray(data.sectionOrder)
+    ? data.sectionOrder
+        .map(String)
+        .filter((k): k is LessonSectionKey => VALID_SECTION_KEYS.includes(k as LessonSectionKey))
+    : undefined;
+
+  const hiddenSections = Array.isArray(data.hiddenSections)
+    ? data.hiddenSections
+        .map(String)
+        .filter((k): k is LessonSectionKey => VALID_SECTION_KEYS.includes(k as LessonSectionKey))
+    : undefined;
+
+  const materials = Array.isArray(data.materials)
+    ? data.materials
+        .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === 'object'))
+        .map((m) => ({
+          label: String(m.label || 'Material'),
+          url: String(m.url || ''),
+          type: (m.type === 'pdf' || m.type === 'audio' ? m.type : 'link') as 'pdf' | 'audio' | 'link',
+        }))
+        .filter((m) => Boolean(m.url))
+    : [];
+
+  const customObjectives = Array.isArray(data.customObjectives)
+    ? data.customObjectives.map((s) => String(s || '').trim()).filter(Boolean)
+    : undefined;
+
+  const customSpeaking =
+    data.customSpeaking && typeof data.customSpeaking === 'object'
+      ? (data.customSpeaking as CustomSpeakingData)
+      : undefined;
+
+  const validSkills = ['vocabulary', 'grammar', 'reading', 'listening', 'writing'] as const;
+  const validFormats = [
+    'multiple_choice',
+    'true_false',
+    'fill_blank',
+    'matching',
+    'sentence_ordering',
+    'listening',
+    'reading',
+    'short_answer',
+    'writing_task',
+  ] as const;
+
+  const customQuiz: LessonSeed['customQuiz'] = Array.isArray(data.customQuiz)
+    ? data.customQuiz.map((raw, idx) => {
+        const item = raw as Record<string, unknown>;
+        const skill = validSkills.includes(item.skill as (typeof validSkills)[number])
+          ? (item.skill as (typeof validSkills)[number])
+          : 'grammar';
+        const format = validFormats.includes(item.format as (typeof validFormats)[number])
+          ? (item.format as (typeof validFormats)[number])
+          : 'multiple_choice';
+        return {
+          id: String(item.id || `q-${idx + 1}`),
+          skill,
+          format,
+          prompt: String(item.prompt || item.question || ''),
+          options: Array.isArray(item.options) ? item.options.map((o) => String(o || '')) : undefined,
+          correctAnswer: String(item.correctAnswer || ''),
+          explanationPt: String(item.explanationPt || ''),
+          topicTag: String(item.topicTag || 'lesson'),
+        };
+      })
+    : undefined;
+
+  return {
+    id: String(data.lessonId || docId),
+    courseId: String(data.courseId || 'english-master-journey'),
+    category,
+    levelId,
+    moduleId: `${levelId}-m${moduleNumber}`,
+    moduleNumber,
+    lessonNumber,
+    title: String(data.title || 'Aula Personalizada'),
+    cefr,
+    theme: String(data.theme || 'Aula do Criador'),
+    grammarTopic: String(data.grammarTopic || 'Applied Communication & Structure'),
+    grammarFormula: String(data.grammarFormula || 'Subject + Verb + Complement'),
+    grammarNotePt: String(data.grammarNotePt || 'Observe o padrão gramatical nos exemplos desta aula.'),
+    readingHeadline: String(data.readingHeadline || data.title || 'Reading'),
+    readingText: String(data.readingText || ''),
+    readingPt: String(data.readingPt || ''),
+    listeningDialogue: String(data.listeningDialogue || ''),
+    writingPromptPt: String(data.writingPromptPt || ''),
+    writingModelAnswer: typeof data.writingModelAnswer === 'string' && data.writingModelAnswer ? data.writingModelAnswer : undefined,
+    focusVocab:
+      focusVocab.length > 0
+        ? focusVocab
+        : [['fluency', 'fluência', '/ˈfluː.ən.si/', 'noun', 'Daily practice builds natural fluency.']],
+    videoUrl: typeof data.videoUrl === 'string' && data.videoUrl ? data.videoUrl : undefined,
+    youtubeUrl: typeof data.youtubeUrl === 'string' && data.youtubeUrl ? data.youtubeUrl : undefined,
+    audioUrl: typeof data.audioUrl === 'string' && data.audioUrl ? data.audioUrl : undefined,
+    transcription: typeof data.transcription === 'string' && data.transcription ? data.transcription : undefined,
+    htmlContent: typeof data.htmlContent === 'string' && data.htmlContent ? data.htmlContent : undefined,
+    materials,
+    customObjectives,
+    sectionOrder: sectionOrder && sectionOrder.length > 0 ? sectionOrder : undefined,
+    hiddenSections: hiddenSections && hiddenSections.length > 0 ? hiddenSections : undefined,
+    customSpeaking,
+    customQuiz: customQuiz && customQuiz.length > 0 ? customQuiz : undefined,
+    isFreePreview: Boolean(data.isFreePreview),
+    isPublished: data.isPublished !== false,
+  };
+}
+
+function buildFirestoreLessonPayload(lesson: LessonSeed, safeId: string): Record<string, unknown> {
+  const category = VALID_CATEGORIES.includes(lesson.category as CourseCategory)
+    ? (lesson.category as CourseCategory)
+    : 'main_journey';
+  const cefr = normalizeLessonCefr(lesson.cefr);
+  const courseId = String(lesson.courseId || 'english-master-journey').trim().slice(0, 64) || 'english-master-journey';
+  const levelId = String(lesson.levelId || `level-${cefr.toLowerCase()}`).trim().slice(0, 32) || 'level-a1';
+  const title = (String(lesson.title || 'Aula Personalizada').trim() || 'Aula Personalizada').slice(0, 160);
+  const grammarTopic =
+    (String(lesson.grammarTopic || 'Applied Communication & Structure').trim() || 'Applied Communication & Structure').slice(
+      0,
+      160
+    );
+
+  const payload: Record<string, unknown> = {
+    lessonId: safeId,
+    courseId,
+    category,
+    levelId,
+    moduleNumber: Math.round(clampNumber(Number(lesson.moduleNumber || 1), 1, 500)),
+    lessonNumber: Math.round(clampNumber(Number(lesson.lessonNumber || 1), 1, 5000)),
+    cefr,
+    title,
+    theme: String(lesson.theme || 'Aula do Criador').slice(0, 160),
+    grammarTopic,
+    grammarFormula: String(lesson.grammarFormula || 'Subject + Verb + Complement').slice(0, 240),
+    grammarNotePt: String(lesson.grammarNotePt || '').slice(0, 4000),
+    readingHeadline: String(lesson.readingHeadline || title).slice(0, 180),
+    readingText: String(lesson.readingText || '').slice(0, 15000),
+    readingPt: String(lesson.readingPt || '').slice(0, 15000),
+    listeningDialogue: String(lesson.listeningDialogue || '').slice(0, 15000),
+    writingPromptPt: String(lesson.writingPromptPt || '').slice(0, 2000),
+    writingModelAnswer: String(lesson.writingModelAnswer || '').slice(0, 4000),
+    videoUrl: String(lesson.videoUrl || '').slice(0, 2048),
+    youtubeUrl: String(lesson.youtubeUrl || '').slice(0, 2048),
+    audioUrl: String(lesson.audioUrl || '').slice(0, 2048),
+    transcription: String(lesson.transcription || '').slice(0, 20000),
+    htmlContent: String(lesson.htmlContent || '').slice(0, 40000),
+    isFreePreview: Boolean(lesson.isFreePreview),
+    isPublished: lesson.isPublished !== false,
+  };
+
+  if (Array.isArray(lesson.sectionOrder) && lesson.sectionOrder.length > 0) {
+    const cleanOrder = lesson.sectionOrder
+      .filter((k) => VALID_SECTION_KEYS.includes(k))
+      .slice(0, 8);
+    if (cleanOrder.length > 0) payload.sectionOrder = cleanOrder;
+  }
+
+  if (Array.isArray(lesson.hiddenSections) && lesson.hiddenSections.length > 0) {
+    const cleanHidden = lesson.hiddenSections
+      .filter((k) => VALID_SECTION_KEYS.includes(k))
+      .slice(0, 8);
+    if (cleanHidden.length > 0) payload.hiddenSections = cleanHidden;
+  }
+
+  if (Array.isArray(lesson.customObjectives) && lesson.customObjectives.length > 0) {
+    const cleanObj = lesson.customObjectives
+      .map((s) => String(s || '').trim().slice(0, 240))
+      .filter(Boolean)
+      .slice(0, 10);
+    if (cleanObj.length > 0) payload.customObjectives = cleanObj;
+  }
+
+  if (Array.isArray(lesson.focusVocab) && lesson.focusVocab.length > 0) {
+    // Store as array of maps (Firestore forbids nested arrays)
+    const vocabMaps = lesson.focusVocab
+      .slice(0, 40)
+      .map((v) => ({
+        word: String(v[0] || '').slice(0, 100),
+        translationPt: String(v[1] || '').slice(0, 160),
+        ipa: String(v[2] || '').slice(0, 100),
+        partOfSpeech: String(v[3] || 'word').slice(0, 40),
+        exampleEn: String(v[4] || '').slice(0, 300),
+      }))
+      .filter((m) => m.word.length > 0);
+    if (vocabMaps.length > 0) payload.focusVocab = vocabMaps;
+  }
+
+  if (Array.isArray(lesson.materials) && lesson.materials.length > 0) {
+    const cleanMaterials = lesson.materials
+      .slice(0, 15)
+      .map((m) => ({
+        label: String(m.label || 'Material').slice(0, 120),
+        url: String(m.url || '').slice(0, 1000),
+        type: m.type === 'pdf' || m.type === 'audio' ? m.type : 'link',
+      }))
+      .filter((m) => m.url.length > 0);
+    if (cleanMaterials.length > 0) payload.materials = cleanMaterials;
+  }
+
+  if (lesson.customSpeaking && typeof lesson.customSpeaking === 'object') {
+    const phrases = Array.isArray(lesson.customSpeaking.phrases)
+      ? lesson.customSpeaking.phrases.slice(0, 20).map((p) => ({
+          en: String(p.en || '').slice(0, 300),
+          pt: String(p.pt || '').slice(0, 300),
+          tipPt: String(p.tipPt || '').slice(0, 300),
+        }))
+      : [];
+    payload.customSpeaking = {
+      phrases,
+      scenarioPt: String(lesson.customSpeaking.scenarioPt || '').slice(0, 500),
+      partnerLineEn: String(lesson.customSpeaking.partnerLineEn || '').slice(0, 500),
+      suggestedResponseEn: String(lesson.customSpeaking.suggestedResponseEn || '').slice(0, 500),
+    };
+  }
+
+  if (Array.isArray(lesson.customQuiz) && lesson.customQuiz.length > 0) {
+    const cleanQuiz = lesson.customQuiz.slice(0, 40).map((q, idx) => ({
+      id: String(q.id || `q-${idx + 1}`).slice(0, 64),
+      skill: String(q.skill || 'grammar').slice(0, 32),
+      format: String(q.format || 'multiple_choice').slice(0, 32),
+      prompt: String(q.prompt || '').slice(0, 400),
+      options: Array.isArray(q.options) ? q.options.slice(0, 6).map((o) => String(o || '').slice(0, 200)) : [],
+      correctAnswer: String(q.correctAnswer || '').slice(0, 200),
+      explanationPt: String(q.explanationPt || '').slice(0, 400),
+      topicTag: String(q.topicTag || 'lesson').slice(0, 64),
+    }));
+    if (cleanQuiz.length > 0) payload.customQuiz = cleanQuiz;
+  }
+
+  return payload;
+}
+
+export async function saveCustomLessonToFirestore(lesson: LessonSeed): Promise<boolean> {
+  if (!isVerifiedBootstrapAdmin()) {
+    return false;
+  }
+  const safeId = sanitizeFirestoreId(lesson.id);
+  const path = `customLessons/${safeId}`;
+  const ref = doc(db, 'customLessons', safeId);
+
+  try {
+    const existingSnap = await getDoc(ref);
+    const payload = buildFirestoreLessonPayload(lesson, safeId);
+    if (!existingSnap.exists()) {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        ...payload,
+        createdAt: existingSnap.data()?.createdAt ?? serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteCustomLessonFromFirestore(lessonId: string): Promise<boolean> {
+  if (!isVerifiedBootstrapAdmin()) {
+    return false;
+  }
+  const safeId = sanitizeFirestoreId(lessonId);
+  const path = `customLessons/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'customLessons', safeId));
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fetchPublishedCustomLessonsFromFirestore(): Promise<LessonSeed[]> {
+  const path = 'customLessons';
+  try {
+    const q = query(collection(db, path), where('isPublished', '==', true));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapFirestoreDocToLessonSeed(d.id, d.data() as Record<string, unknown>));
+  } catch {
+    // Non-fatal fallback if offline or blocked
+    return [];
+  }
+}
+
+export async function fetchAllCustomLessonsFromFirestore(): Promise<LessonSeed[]> {
+  if (!isVerifiedBootstrapAdmin()) {
+    return fetchPublishedCustomLessonsFromFirestore();
+  }
+  const path = 'customLessons';
+  try {
+    const snap = await getDocs(collection(db, path));
+    return snap.docs.map((d) => mapFirestoreDocToLessonSeed(d.id, d.data() as Record<string, unknown>));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
