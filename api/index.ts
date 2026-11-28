@@ -4,7 +4,7 @@ import { createApiApp } from '../server.ts';
 const app = createApiApp();
 
 export default function handler(req: Request, res: Response) {
-  // Ensure req.url always preserves the full /api/... path for Express routing
+  // Always normalize rewritten Vercel /api/* requests back to /api/<segments> with original query params
   if (req.url) {
     const parsed = new URL(req.url, 'http://localhost');
     const forwardedPath = parsed.searchParams.get('__vercel_path');
