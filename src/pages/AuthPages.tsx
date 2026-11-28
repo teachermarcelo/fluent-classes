@@ -57,7 +57,7 @@ export function AuthPages({
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('unauthorized-domain')) {
         setError(
-          'O login com Google exige autorizar este domínio no Firebase Console. Use o cadastro/login por E-mail e Senha acima — funciona imediatamente!'
+          'O acesso rápido com Google está indisponível neste momento. Use o cadastro ou login por E-mail e Senha acima — funciona imediatamente!'
         );
       } else if (msg.includes('popup-closed-by-user')) {
         setError('A janela de login do Google foi fechada antes de concluir.');

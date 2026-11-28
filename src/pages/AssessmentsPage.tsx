@@ -388,7 +388,7 @@ export function AssessmentsPage() {
                 onClick={handleSubmit}
                 className="px-7 py-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold text-sm cursor-pointer"
               >
-                {submitting ? 'Corrigindo no servidor...' : 'Finalizar e Corrigir Avaliação'}
+                {submitting ? 'Corrigindo avaliação...' : 'Finalizar e Corrigir Avaliação'}
               </button>
             </div>
           </div>

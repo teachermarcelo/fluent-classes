@@ -1,24 +1,18 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Database, Save, ShieldCheck } from 'lucide-react';
+import { Save, ShieldCheck } from 'lucide-react';
 import { AppLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
-import {
-  FIREBASE_DATABASE_ID,
-  FIREBASE_PROJECT_ID,
-  isFirebaseConfigured,
-} from '../lib/firebase';
 import type { CEFRLevel } from '../types/lms';
 
 export function AccountSettingsPage() {
-  const { dashboard, refreshDashboard, firebaseUser, isFirebaseSynced, loginWithGoogle } = useAuth();
+  const { dashboard, refreshDashboard } = useAuth();
   const profile = dashboard?.profile;
 
   const [fullName, setFullName] = useState(profile?.fullName || '');
   const [weeklyGoalMinutes, setWeeklyGoalMinutes] = useState(profile?.weeklyGoalMinutes || 150);
   const [currentLevel, setCurrentLevel] = useState<CEFRLevel>(profile?.currentLevel || 'A1');
   const [saving, setSaving] = useState(false);
-  const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   if (!profile) return null;
@@ -33,7 +27,7 @@ export function AccountSettingsPage() {
         body: { fullName, weeklyGoalMinutes, currentLevel },
       });
       await refreshDashboard();
-      setMessage('Configurações salvas e sincronizadas com sucesso!');
+      setMessage('Configurações salvas com sucesso!');
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Erro ao atualizar perfil.');
     } finally {
@@ -41,20 +35,8 @@ export function AccountSettingsPage() {
     }
   };
 
-  const handleConnectGoogle = async () => {
-    setLinkingGoogle(true);
-    setMessage(null);
-    try {
-      await loginWithGoogle();
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Não foi possível conectar com Google/Firebase.');
-    } finally {
-      setLinkingGoogle(false);
-    }
-  };
-
   return (
-    <AppLayout title="Configurações da Conta" subtitle="Gerencie seu perfil de estudante, metas semanais e sincronização Firebase">
+    <AppLayout title="Configurações da Conta" subtitle="Gerencie seu perfil de estudante e suas metas semanais de estudo">
       <div className="max-w-3xl space-y-6">
         <form onSubmit={handleSave} className="rounded-3xl bg-[#15184B] border border-indigo-400/25 p-6 sm:p-8 space-y-5">
           <h2 className="font-display font-bold text-xl text-white">Perfil & Metas de Estudo</h2>
@@ -125,43 +107,14 @@ export function AccountSettingsPage() {
           </button>
         </form>
 
-        <div className="rounded-3xl bg-[#15184B] border border-indigo-400/25 p-6 space-y-3 text-xs text-indigo-200/85">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 text-sm font-bold text-white">
-              <Database className="w-4 h-4 text-amber-300" />
-              <span>Banco de Dados em Nuvem (Firebase Cloud Firestore + LGPD)</span>
-            </div>
-            {isFirebaseSynced && firebaseUser && (
-              <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
-                <CheckCircle2 className="w-4 h-4" />
-                Sincronizado em tempo real
-              </span>
-            )}
-          </div>
-          <p>
-            Projeto Firebase ativo:{' '}
-            <strong className="text-white">{isFirebaseConfigured ? FIREBASE_PROJECT_ID : 'Não configurado'}</strong>
-            {' · '}Banco Firestore:{' '}
-            <code className="text-amber-300">{FIREBASE_DATABASE_ID}</code>.
-          </p>
-          {!firebaseUser && (
-            <div className="pt-1">
-              <button
-                type="button"
-                disabled={linkingGoogle}
-                onClick={handleConnectGoogle}
-                className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs transition-colors cursor-pointer"
-              >
-                {linkingGoogle ? 'Conectando...' : 'Conectar conta Google para sincronizar no Cloud Firestore'}
-              </button>
-            </div>
-          )}
-          <div className="flex items-center gap-2 text-emerald-300 pt-1">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Isolamento rigoroso por estudante via Regras de Segurança do Firestore e conformidade LGPD.</span>
-          </div>
+        <div className="rounded-3xl bg-[#15184B] border border-indigo-400/25 p-5 flex items-center gap-3 text-xs text-indigo-200/85">
+          <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+          <span>
+            Seu progresso de aulas, vocabulário e certificados é salvo automaticamente na sua conta com privacidade protegida.
+          </span>
         </div>
       </div>
     </AppLayout>
   );
 }
+

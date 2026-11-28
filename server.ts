@@ -285,11 +285,31 @@ if (!userTableCols.includes('best_streak_days')) {
   db.exec('ALTER TABLE users ADD COLUMN best_streak_days INTEGER NOT NULL DEFAULT 1');
 }
 
-// Resolve session signing secret: process.env.SESSION_SECRET always wins; otherwise
-// persist a generated random 32-byte key in SQLite so dev server restarts keep sessions valid.
+// Resolve session signing secret:
+// 1) Explicit process.env.SESSION_SECRET always wins.
+// 2) Otherwise derive a stable 256-bit key via HMAC from configured server-side env secrets
+//    so stateless serverless containers (e.g. Vercel) verify tokens consistently across cold starts.
+// 3) Final fallback: persist a random 32-byte key in SQLite for local dev restarts.
 function resolveSessionSecret(): string {
   const envSecret = (process.env.SESSION_SECRET || '').trim();
   if (envSecret.length >= 16) return envSecret;
+
+  const stableSeeds = [
+    process.env.MERCADOPAGO_WEBHOOK_SECRET,
+    process.env.MERCADOPAGO_ACCESS_TOKEN,
+    process.env.GEMINI_API_KEY,
+    process.env.VERCEL_PROJECT_ID,
+  ]
+    .map((v) => (v || '').trim())
+    .filter((v) => v.length >= 8);
+
+  if (stableSeeds.length > 0) {
+    return crypto
+      .createHmac('sha256', 'fluent-immersion-session-signing-v1')
+      .update(stableSeeds.join('|'))
+      .digest('hex');
+  }
+
   const existing = db
     .prepare("SELECT value_json FROM admin_settings WHERE key = 'internal_session_secret'")
     .get() as { value_json: string } | undefined;

@@ -204,8 +204,8 @@ export function SubscriptionPage({
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-5 flex items-start gap-3 text-sm text-emerald-100">
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
             <div>
-              <strong>Retorno do Mercado Pago recebido!</strong> Consultamos automaticamente o servidor do Mercado Pago
-              para confirmar seu pagamento (PIX, Boleto ou Cartão). Caso ainda apareça pendente, clique em "Verificar Status Agora".
+              <strong>Retorno do Mercado Pago recebido!</strong> Estamos confirmando seu pagamento (PIX, Boleto ou
+              Cartão). Caso ainda apareça pendente, clique em "Verificar Status Agora".
             </div>
           </div>
         )}
@@ -266,11 +266,6 @@ export function SubscriptionPage({
                 <span className={`px-3 py-1 rounded-lg border text-xs font-bold ${currentStatus.tone}`}>
                   Status: {currentStatus.label}
                 </span>
-                {mpStatus && (
-                  <span className="text-xs font-mono text-indigo-300">
-                    Ambiente: {mpStatus.env === 'sandbox' ? 'Sandbox (Teste)' : 'Produção'}
-                  </span>
-                )}
               </div>
             </div>
 
@@ -296,9 +291,6 @@ export function SubscriptionPage({
                   </strong>
                 </span>
               </span>
-              {sub.mpPreapprovalId && (
-                <span className="font-mono text-indigo-300">Ref MP: {sub.mpPreapprovalId}</span>
-              )}
             </div>
           )}
 
@@ -438,7 +430,7 @@ export function SubscriptionPage({
           <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-indigo-200/85">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              Pagamento oficial Mercado Pago (PIX, Boleto, Cartão e Saldo) com verificação segura no servidor
+              Pagamento 100% seguro via Mercado Pago (PIX, Boleto, Cartão e Saldo)
             </span>
           </div>
         </div>
@@ -456,7 +448,7 @@ export function SubscriptionPage({
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-indigo-400/20 text-indigo-300">
-                    <th className="py-2.5 pr-4">ID Mercado Pago</th>
+                    <th className="py-2.5 pr-4">Comprovante</th>
                     <th className="py-2.5 pr-4">Valor</th>
                     <th className="py-2.5 pr-4">Status</th>
                     <th className="py-2.5">Data</th>

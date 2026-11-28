@@ -916,7 +916,7 @@ export function AdminCommandCenter() {
       subtitle="Crie aulas unitárias ou em massa com preview ao vivo, verifique pagamentos Mercado Pago e gerencie sua senha"
     >
       <div className="space-y-6">
-        {/* Top Tabs + "Ver como Aluno" Quick Button */}
+        {/* Top Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             {tabs.map((t) => {
@@ -938,15 +938,6 @@ export function AdminCommandCenter() {
               );
             })}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setViewAsStudent(true)}
-            className="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/45 text-cyan-100 text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer shadow"
-          >
-            <Eye className="w-4 h-4 text-cyan-300" />
-            <span>Ver como Aluno</span>
-          </button>
         </div>
 
         {feedback && (() => {

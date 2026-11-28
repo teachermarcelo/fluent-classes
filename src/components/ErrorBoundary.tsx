@@ -32,11 +32,10 @@ export class ErrorBoundary extends React.Component<
         };
         if (parsed && parsed.operationType) {
           if (parsed.error?.toLowerCase().includes('permission')) {
-            friendlyMessage =
-              'Sua conta não tem permissão para esta operação no banco de dados Firebase.';
-            detailHint = 'Faça login novamente com sua conta Google verificada para restaurar o acesso.';
+            friendlyMessage = 'Sua conta não tem permissão para concluir esta ação.';
+            detailHint = 'Faça login novamente para restaurar o acesso.';
           } else {
-            friendlyMessage = 'Não foi possível sincronizar os dados com o Cloud Firestore.';
+            friendlyMessage = 'Não foi possível carregar seus dados agora.';
             detailHint = 'Verifique sua conexão com a internet e tente novamente.';
           }
         }
