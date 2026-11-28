@@ -208,7 +208,7 @@ function buildPreviewSeed(form: SingleLessonFormState): LessonSeed {
 }
 
 export function AdminCommandCenter() {
-  const { profile, setViewAsStudent, refreshCustomLessons, refreshDashboard } = useAuth();
+  const { profile, setViewAsStudent, refreshCustomLessons, refreshDashboard, logout, navigate } = useAuth();
   const [tab, setTab] = useState<AdminTab>('content');
   const [contentSubTab, setContentSubTab] = useState<ContentSubTab>('single');
 
@@ -625,18 +625,44 @@ export function AdminCommandCenter() {
           </button>
         </div>
 
-        {feedback && (
-          <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-xs font-medium text-emerald-100 flex items-center justify-between gap-2">
-            <span>{feedback}</span>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="text-emerald-300 hover:text-white text-xs font-bold cursor-pointer"
+        {feedback && (() => {
+          const isAuthExpired =
+            feedback.toLowerCase().includes('token expirado') ||
+            feedback.toLowerCase().includes('sessão não autenticada') ||
+            feedback.toLowerCase().includes('faça login');
+          return (
+            <div
+              className={`rounded-xl px-4 py-3 text-xs font-medium flex flex-wrap items-center justify-between gap-2 border ${
+                isAuthExpired
+                  ? 'bg-rose-500/15 border-rose-400/40 text-rose-100'
+                  : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-100'
+              }`}
             >
-              Fechar
-            </button>
-          </div>
-        )}
+              <span>{feedback}</span>
+              <div className="flex items-center gap-3">
+                {isAuthExpired && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      navigate('/admin-login');
+                    }}
+                    className="px-3 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold cursor-pointer"
+                  >
+                    Fazer login novamente
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFeedback(null)}
+                  className="text-indigo-200 hover:text-white text-xs font-bold cursor-pointer"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* LIVE LESSON PREVIEW MODAL (EXACT STUDENT FORMAT) */}
         {previewFullLesson && (

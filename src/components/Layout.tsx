@@ -23,6 +23,7 @@ import {
   Sparkles,
   Target,
   X,
+  Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ALL_LESSONS_LIST } from '../data/curriculum/lessonEngine';
@@ -391,6 +392,26 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
                   </button>
                 )}
 
+                {/* XP Counter */}
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard')}
+                  className="hidden sm:flex items-center gap-2 text-left cursor-pointer group"
+                  title="Seu total de XP e nível atual"
+                >
+                  <div className="w-8 h-8 rounded-full bg-violet-500/15 border border-violet-400/35 flex items-center justify-center">
+                    <Zap className="w-4 h-4 text-violet-300 fill-violet-300/35" />
+                  </div>
+                  <div className="leading-tight">
+                    <div className="text-xs font-bold text-white tabular-nums">
+                      {dashboard.profile.xpPoints.toLocaleString('pt-BR')} XP
+                    </div>
+                    <div className="text-[10px] text-indigo-300 tabular-nums">
+                      Nível {dashboard.gamification?.xpLevel ?? Math.max(1, Math.floor(dashboard.profile.xpPoints / 250) + 1)}
+                    </div>
+                  </div>
+                </button>
+
                 {/* Streak Counter */}
                 <button
                   type="button"
@@ -403,7 +424,8 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
                   </div>
                   <div className="leading-tight">
                     <div className="text-xs font-bold text-white tabular-nums">
-                      {dashboard.profile.streakDays} {dashboard.profile.streakDays === 1 ? 'dia' : 'dias'}
+                      {dashboard.gamification?.streakDays ?? dashboard.profile.streakDays}{' '}
+                      {(dashboard.gamification?.streakDays ?? dashboard.profile.streakDays) === 1 ? 'dia' : 'dias'}
                     </div>
                     <div className="text-[10px] text-indigo-300">de sequência</div>
                   </div>

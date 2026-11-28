@@ -1,11 +1,12 @@
 import 'dotenv/config';
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import Database from 'better-sqlite3';
 import { GoogleGenAI } from '@google/genai';
-import { createServer as createViteServer } from 'vite';
 import type { CEFRLevel } from './src/types/lms.ts';
 import {
   PLACEMENT_TEST,
@@ -16,8 +17,12 @@ import {
 import { calculateNextSM2 } from './src/data/curriculum/lessonEngine.ts';
 
 const PORT = Number(process.env.PORT || 3000);
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-const APP_URL = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
+const VERCEL_AUTO_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : '';
+const APP_URL = (process.env.APP_URL || VERCEL_AUTO_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 
 const BOOTSTRAP_ADMIN_EMAIL = 'marcellospropaganda@gmail.com';
 
@@ -40,7 +45,9 @@ try {
 // ============================================================================
 // SERVER SESSION & PAYMENT CACHE (Synchronized with Firebase Cloud Firestore)
 // ============================================================================
-const dataDir = path.resolve(process.cwd(), 'data');
+const dataDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'fluent-immersion-data')
+  : path.resolve(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
@@ -265,6 +272,39 @@ for (const [col, def] of additiveCustomCols) {
   }
 }
 
+// Additive migration for best_streak_days on users table
+const userTableCols = (
+  db.prepare('PRAGMA table_info(users)').all() as { name: string }[]
+).map((c) => c.name);
+if (!userTableCols.includes('best_streak_days')) {
+  db.exec('ALTER TABLE users ADD COLUMN best_streak_days INTEGER NOT NULL DEFAULT 1');
+}
+
+// Resolve session signing secret: process.env.SESSION_SECRET always wins; otherwise
+// persist a generated random 32-byte key in SQLite so dev server restarts keep sessions valid.
+function resolveSessionSecret(): string {
+  const envSecret = (process.env.SESSION_SECRET || '').trim();
+  if (envSecret.length >= 16) return envSecret;
+  const existing = db
+    .prepare("SELECT value_json FROM admin_settings WHERE key = 'internal_session_secret'")
+    .get() as { value_json: string } | undefined;
+  if (existing?.value_json) {
+    try {
+      const parsed = String(JSON.parse(existing.value_json) || '');
+      if (parsed.length >= 32) return parsed;
+    } catch {
+      // fall through and regenerate
+    }
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  db.prepare(
+    "INSERT INTO admin_settings (key, value_json, updated_at) VALUES ('internal_session_secret', ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at"
+  ).run(JSON.stringify(generated), new Date().toISOString());
+  return generated;
+}
+
+const SESSION_SECRET = resolveSessionSecret();
+
 // ============================================================================
 // CRYPTO & AUTH HELPERS
 // ============================================================================
@@ -346,6 +386,10 @@ function seedDefaults() {
     ['ach-certificate', 'CERTIFIED', 'Certificado Verificável', 'Emitiu seu certificado digital oficial da Fluent Immersion.', 250],
     ['ach-ai-study', 'AI_CURIOSITY', 'Mente Curiosa', 'Utilizou o Assistente de IA para aprofundar gramática ou escrita.', 60],
     ['ach-guardian', 'KIDS_GUARDIAN', 'Família Bilíngue', 'Configurou o ambiente seguro Kids English com consentimento LGPD.', 100],
+    ['ach-streak-3', 'STREAK_3', 'Foco de 3 Dias', 'Estudou 3 dias seguidos mantendo sua sequência ativa.', 50],
+    ['ach-streak-7', 'STREAK_7', 'Semana Invicta (7 Dias)', 'Manteve 7 dias consecutivos de estudo no inglês.', 150],
+    ['ach-streak-14', 'STREAK_14', 'Hábito de Ferro (14 Dias)', 'Alcançou 14 dias seguidos de consistência diária.', 300],
+    ['ach-streak-30', 'STREAK_30', 'Mestre da Consistência (30 Dias)', 'Completou 30 dias seguidos estudando na plataforma.', 600],
   ];
   const insertAch = db.prepare(
     'INSERT OR IGNORE INTO achievements (id, code, title, description, xp_reward) VALUES (?, ?, ?, ?, ?)'
@@ -429,14 +473,128 @@ function awardAchievement(userId: string, code: string) {
 
 function updateStreak(userId: string) {
   const today = new Date().toISOString().slice(0, 10);
-  const row = db.prepare('SELECT last_study_date, streak_days FROM users WHERE id = ?').get(userId) as
-    | { last_study_date: string | null; streak_days: number }
+  const row = db
+    .prepare('SELECT last_study_date, streak_days, best_streak_days FROM users WHERE id = ?')
+    .get(userId) as
+    | { last_study_date: string | null; streak_days: number; best_streak_days?: number }
     | undefined;
   if (!row) return;
-  if (row.last_study_date === today) return;
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  const nextStreak = row.last_study_date === yesterday ? (row.streak_days || 0) + 1 : 1;
-  db.prepare('UPDATE users SET last_study_date = ?, streak_days = ? WHERE id = ?').run(today, nextStreak, userId);
+  let nextStreak = Number(row.streak_days || 0);
+  if (row.last_study_date !== today) {
+    nextStreak = row.last_study_date === yesterday ? nextStreak + 1 : 1;
+  } else if (nextStreak < 1) {
+    nextStreak = 1;
+  }
+  const bestStreak = Math.max(Number(row.best_streak_days || 1), nextStreak);
+  db.prepare('UPDATE users SET last_study_date = ?, streak_days = ?, best_streak_days = ? WHERE id = ?').run(
+    today,
+    nextStreak,
+    bestStreak,
+    userId
+  );
+  if (nextStreak >= 3) awardAchievement(userId, 'STREAK_3');
+  if (nextStreak >= 7) awardAchievement(userId, 'STREAK_7');
+  if (nextStreak >= 14) awardAchievement(userId, 'STREAK_14');
+  if (nextStreak >= 30) awardAchievement(userId, 'STREAK_30');
+}
+
+function computeXpLevelInfo(totalXp: number) {
+  const safeXp = Math.max(0, Math.floor(totalXp));
+  let level = 1;
+  let floorXp = 0;
+  let stepXp = 200;
+  while (safeXp >= floorXp + stepXp && level < 99) {
+    floorXp += stepXp;
+    level += 1;
+    stepXp = 200 + (level - 1) * 75;
+  }
+  const xpIntoLevel = safeXp - floorXp;
+  const xpForNextLevel = stepXp;
+  const xpProgressPct = Math.min(100, Math.round((xpIntoLevel / Math.max(1, xpForNextLevel)) * 100));
+
+  const xpTitle =
+    level >= 20
+      ? 'Embaixador Global'
+      : level >= 12
+        ? 'Mestre da Fluência'
+        : level >= 7
+          ? 'Estrategista do Inglês'
+          : level >= 4
+            ? 'Comunicador Constante'
+            : level >= 2
+              ? 'Explorador Bilíngue'
+              : 'Iniciante Dedicado';
+
+  return { level, xpTitle, xpIntoLevel, xpForNextLevel, xpProgressPct };
+}
+
+function buildGamificationSummary(userId: string, userRow: Record<string, unknown>) {
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const xpPoints = Number(userRow.xp_points || 0);
+  const rawStreak = Number(userRow.streak_days || 0);
+  const lastStudyDate = userRow.last_study_date ? String(userRow.last_study_date).slice(0, 10) : null;
+  const isStreakAlive = lastStudyDate === today || lastStudyDate === yesterday;
+  const effectiveStreak = lastStudyDate ? (isStreakAlive ? Math.max(1, rawStreak) : 0) : rawStreak;
+  const bestStreakDays = Math.max(Number(userRow.best_streak_days || 1), rawStreak, effectiveStreak);
+
+  const recentSessions = db
+    .prepare(
+      "SELECT activity_type, xp_earned, created_at FROM study_sessions WHERE user_id = ? AND created_at >= ? ORDER BY created_at DESC"
+    )
+    .all(userId, new Date(Date.now() - 8 * 86400000).toISOString()) as {
+    activity_type: string;
+    xp_earned: number;
+    created_at: string;
+  }[];
+
+  const xpByDay = new Map<string, number>();
+  let dailyCheckInClaimed = false;
+  for (const s of recentSessions) {
+    const dayKey = String(s.created_at || '').slice(0, 10);
+    xpByDay.set(dayKey, (xpByDay.get(dayKey) || 0) + Number(s.xp_earned || 0));
+    if (dayKey === today && s.activity_type === 'daily_checkin') {
+      dailyCheckInClaimed = true;
+    }
+  }
+
+  const weekdayLabels = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const last7Days = Array.from({ length: 7 }, (_, idx) => {
+    const dt = new Date(Date.now() - (6 - idx) * 86400000);
+    const dateStr = dt.toISOString().slice(0, 10);
+    const xpEarned = xpByDay.get(dateStr) || 0;
+    const isToday = dateStr === today;
+    const active = xpEarned > 0 || (isToday && lastStudyDate === today);
+    return {
+      date: dateStr,
+      weekdayShort: weekdayLabels[dt.getUTCDay()],
+      isToday,
+      active,
+      xpEarned,
+    };
+  });
+
+  const xpToday = xpByDay.get(today) || 0;
+  const dailyXpGoal = 100;
+  const studiedToday = lastStudyDate === today || xpToday > 0;
+  const levelInfo = computeXpLevelInfo(xpPoints);
+
+  return {
+    xpPoints,
+    xpLevel: levelInfo.level,
+    xpTitle: levelInfo.xpTitle,
+    xpIntoLevel: levelInfo.xpIntoLevel,
+    xpForNextLevel: levelInfo.xpForNextLevel,
+    xpProgressPct: levelInfo.xpProgressPct,
+    xpToday,
+    dailyXpGoal,
+    streakDays: effectiveStreak,
+    bestStreakDays,
+    studiedToday,
+    dailyCheckInClaimed,
+    last7Days,
+  };
 }
 
 interface AuthedRequest extends Request {
@@ -515,7 +673,7 @@ function mapProfile(row: Record<string, unknown>) {
 // ============================================================================
 // EXPRESS SERVER SETUP
 // ============================================================================
-async function startServer() {
+export function createApiApp() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
@@ -985,6 +1143,45 @@ async function startServer() {
       aiUsageToday: Number(aiCountRow?.cnt || 0),
       aiDailyLimit: adminSettings.aiDailyLimit,
       adminSettings,
+      gamification: buildGamificationSummary(userId, userRow),
+    });
+  });
+
+  // ---------------- DAILY CHECK-IN (XP & STREAK CONSISTENCY) ----------------
+  app.post('/api/progress/daily-checkin', requireAuth, (req: AuthedRequest, res) => {
+    const userId = req.authUser!.id;
+    const today = new Date().toISOString().slice(0, 10);
+    const already = db
+      .prepare(
+        "SELECT id FROM study_sessions WHERE user_id = ? AND activity_type = 'daily_checkin' AND created_at LIKE ?"
+      )
+      .get(userId, `${today}%`);
+
+    if (already) {
+      const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as Record<string, unknown>;
+      res.json({
+        ok: true,
+        alreadyCheckedIn: true,
+        xpAwarded: 0,
+        gamification: buildGamificationSummary(userId, freshUser),
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const xpAwarded = 25;
+    db.prepare('UPDATE users SET xp_points = xp_points + ? WHERE id = ?').run(xpAwarded, userId);
+    db.prepare(
+      'INSERT INTO study_sessions (id, user_id, activity_type, reference_id, duration_minutes, xp_earned, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).run(crypto.randomUUID(), userId, 'daily_checkin', `checkin-${today}`, 5, xpAwarded, now);
+
+    updateStreak(userId);
+    const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as Record<string, unknown>;
+    res.json({
+      ok: true,
+      alreadyCheckedIn: false,
+      xpAwarded,
+      gamification: buildGamificationSummary(userId, freshUser),
     });
   });
 
@@ -2584,8 +2781,15 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     res.status(404).json({ error: 'Rota da API não encontrada.' });
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = createApiApp();
+
   // ---------------- VITE DEV MIDDLEWARE / STATIC PROD SERVING ----------------
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -2604,7 +2808,14 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start FLUENT IMMERSION server:', err);
-  process.exit(1);
-});
+const isDirectEntry =
+  !process.env.VERCEL &&
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectEntry) {
+  startServer().catch((err) => {
+    console.error('Failed to start FLUENT IMMERSION server:', err);
+    process.exit(1);
+  });
+}

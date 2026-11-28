@@ -21,6 +21,7 @@ import {
   Target,
   TrendingUp,
   Trophy,
+  Zap,
 } from 'lucide-react';
 import { AppLayout } from '../components/Layout';
 import {
@@ -30,6 +31,7 @@ import {
   SignalBarsIcon,
 } from '../components/VisualArtwork';
 import { useAuth } from '../context/AuthContext';
+import { apiRequest } from '../lib/api';
 import { isLessonFreeTrial, NORMALIZED_CEFR_LEVELS } from '../data/curriculum/lessonEngine';
 
 const CEFR_META: Record<
@@ -101,10 +103,12 @@ const CEFR_META: Record<
 };
 
 export function StudentDashboard() {
-  const { dashboard, customLessons, hasFullAccess, startDirectCheckout, navigate } = useAuth();
+  const { dashboard, customLessons, hasFullAccess, startDirectCheckout, refreshDashboard, navigate } = useAuth();
   const carouselRef = useRef<HTMLDivElement>(null);
   const [selectedCefr, setSelectedCefr] = useState<string>(dashboard?.profile.currentLevel || 'A1');
   const [showAllAchievements, setShowAllAchievements] = useState(false);
+  const [checkInBusy, setCheckInBusy] = useState(false);
+  const [checkInToast, setCheckInToast] = useState<string | null>(null);
 
   const completedLessonIds = useMemo(
     () => new Set((dashboard?.lessonProgress || []).filter((p) => p.completed).map((p) => p.lessonId)),
@@ -114,6 +118,49 @@ export function StudentDashboard() {
   if (!dashboard) return null;
 
   const { profile, studySessions, achievements } = dashboard;
+  const gamification = dashboard.gamification || {
+    xpPoints: profile.xpPoints,
+    xpLevel: Math.max(1, Math.floor(profile.xpPoints / 250) + 1),
+    xpTitle: 'Iniciante Dedicado',
+    xpIntoLevel: profile.xpPoints % 250,
+    xpForNextLevel: 250,
+    xpProgressPct: Math.min(100, Math.round(((profile.xpPoints % 250) / 250) * 100)),
+    xpToday: 0,
+    dailyXpGoal: 100,
+    streakDays: profile.streakDays,
+    bestStreakDays: Math.max(1, profile.streakDays),
+    studiedToday: false,
+    dailyCheckInClaimed: false,
+    last7Days: [],
+  };
+
+  const dailyXpPct = Math.min(
+    100,
+    Math.round((gamification.xpToday / Math.max(1, gamification.dailyXpGoal)) * 100)
+  );
+  const xpRemainingNextLevel = Math.max(0, gamification.xpForNextLevel - gamification.xpIntoLevel);
+
+  const handleDailyCheckIn = async () => {
+    if (checkInBusy || gamification.dailyCheckInClaimed) return;
+    setCheckInBusy(true);
+    setCheckInToast(null);
+    try {
+      const res = await apiRequest<{ ok: boolean; alreadyCheckedIn: boolean; xpAwarded: number }>(
+        '/api/progress/daily-checkin',
+        { method: 'POST' }
+      );
+      await refreshDashboard();
+      if (res.alreadyCheckedIn) {
+        setCheckInToast('Seu check-in de hoje já foi registrado. Continue estudando para ganhar mais XP!');
+      } else {
+        setCheckInToast(`+${res.xpAwarded} XP conquistados! Sua sequência de estudos foi mantida hoje.`);
+      }
+    } catch (err) {
+      setCheckInToast(err instanceof Error ? err.message : 'Não foi possível registrar o check-in agora.');
+    } finally {
+      setCheckInBusy(false);
+    }
+  };
 
   const activeLevelObj =
     NORMALIZED_CEFR_LEVELS.find((l) => l.cefr === selectedCefr) || NORMALIZED_CEFR_LEVELS[0];
@@ -227,6 +274,186 @@ export function StudentDashboard() {
                   Do Básico à Fluência!
                 </div>
                 <div className="mt-1.5 h-1 w-20 mx-auto rounded-full bg-rose-500/80" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* XP & STREAKS MOTIVATION PANEL */}
+        <section
+          aria-label="XP e Sequência de Estudos"
+          className="rounded-2xl bg-[#15184B] border border-indigo-400/20 p-5 sm:p-6 shadow-xl"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            {/* Left: Streak Flame, 7-Day Consistency Calendar & Daily Check-in */}
+            <div className="lg:col-span-6 flex flex-col justify-between gap-4 lg:pr-6 lg:border-r lg:border-indigo-400/15">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-600/25 shrink-0">
+                    <Flame className="w-6 h-6 text-white fill-white/30" />
+                  </div>
+                  <div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-display font-extrabold text-2xl sm:text-3xl text-white tabular-nums leading-none">
+                        {gamification.streakDays}
+                      </span>
+                      <span className="text-sm font-semibold text-amber-300">
+                        {gamification.streakDays === 1 ? 'dia seguido' : 'dias seguidos'}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xs text-indigo-200/85 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span>
+                        {gamification.studiedToday
+                          ? 'Sequência protegida hoje'
+                          : 'Faça seu check-in ou 1 aula hoje'}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">Recorde: {gamification.bestStreakDays} dias</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={checkInBusy || gamification.dailyCheckInClaimed}
+                  onClick={() => void handleDailyCheckIn()}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default ${
+                    gamification.dailyCheckInClaimed
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/35'
+                      : 'bg-gradient-to-r from-amber-400 to-yellow-400 hover:brightness-105 text-[#140F33] shadow-md shadow-amber-500/20'
+                  }`}
+                >
+                  {checkInBusy
+                    ? 'Registrando...'
+                    : gamification.dailyCheckInClaimed
+                      ? 'Check-in de hoje concluído ✓'
+                      : 'Check-in Diário (+25 XP)'}
+                </button>
+              </div>
+
+              {checkInToast && (
+                <div className="text-xs font-medium text-emerald-300">{checkInToast}</div>
+              )}
+
+              {/* Last 7 Days Consistency Tracker */}
+              <div>
+                <div className="flex items-center justify-between text-xs text-indigo-300 mb-2.5">
+                  <span className="font-medium text-indigo-100">Consistência nos últimos 7 dias</span>
+                  <span className="tabular-nums">
+                    {gamification.last7Days.filter((d) => d.active).length} / 7 dias ativos
+                  </span>
+                </div>
+                <div className="grid grid-cols-7 gap-2">
+                  {gamification.last7Days.map((day) => (
+                    <div
+                      key={day.date}
+                      title={`${day.weekdayShort} (${day.date}) · ${day.xpEarned} XP`}
+                      className={`rounded-xl py-2 px-1 text-center border transition-colors ${
+                        day.active
+                          ? 'bg-amber-500/15 border-amber-400/45 text-amber-200'
+                          : day.isToday
+                            ? 'bg-violet-500/15 border-violet-400/45 text-white'
+                            : 'bg-[#10133C] border-indigo-400/15 text-indigo-300/70'
+                      }`}
+                    >
+                      <div className="text-[11px] font-semibold">{day.weekdayShort}</div>
+                      <div className="mt-1.5 flex items-center justify-center">
+                        {day.active ? (
+                          <Flame className="w-4 h-4 text-amber-400 fill-amber-400/45" />
+                        ) : day.isToday ? (
+                          <Target className="w-4 h-4 text-violet-300" />
+                        ) : (
+                          <span className="w-4 h-4 rounded-full border border-indigo-400/30 inline-block" />
+                        )}
+                      </div>
+                      <div className="mt-1 text-[10px] font-mono tabular-nums opacity-85">
+                        {day.xpEarned > 0 ? `+${day.xpEarned}` : day.isToday ? 'Hoje' : '—'}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: XP Level, Total XP Progress & Daily XP Goal */}
+            <div className="lg:col-span-6 flex flex-col justify-between gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-violet-600/25 shrink-0">
+                    <Zap className="w-6 h-6 text-white fill-white/30" />
+                  </div>
+                  <div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-display font-extrabold text-2xl sm:text-3xl text-white tabular-nums leading-none">
+                        {gamification.xpPoints.toLocaleString('pt-BR')} XP
+                      </span>
+                      <span className="text-xs font-semibold text-violet-300">
+                        Nível {gamification.xpLevel}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xs text-indigo-200/85 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span>{gamification.xpTitle}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">
+                        Faltam {xpRemainingNextLevel} XP para o Nível {gamification.xpLevel + 1}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <div className="text-xs text-indigo-300">Meta diária</div>
+                  <div className="font-display font-extrabold text-base text-emerald-300 tabular-nums">
+                    {gamification.xpToday} / {gamification.dailyXpGoal} XP
+                  </div>
+                </div>
+              </div>
+
+              {/* Level XP & Daily Goal Bars */}
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="text-indigo-200 font-medium">
+                      Evolução do Nível {gamification.xpLevel}
+                    </span>
+                    <span className="font-mono font-semibold text-white tabular-nums">
+                      {gamification.xpIntoLevel} / {gamification.xpForNextLevel} XP ({gamification.xpProgressPct}%)
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-[#24296E] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 transition-all duration-500"
+                      style={{ width: `${Math.max(gamification.xpProgressPct, gamification.xpPoints > 0 ? 4 : 0)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="text-indigo-200 font-medium">XP ganho hoje</span>
+                    <span className="font-mono font-semibold text-emerald-300 tabular-nums">
+                      {dailyXpPct}% da meta diária
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[#24296E] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-500"
+                      style={{ width: `${Math.max(dailyXpPct, gamification.xpToday > 0 ? 6 : 0)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean unboxed XP earning guide */}
+              <div className="pt-2 border-t border-indigo-400/15 text-[11px] text-indigo-300/90 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+                <span className="font-semibold text-indigo-100">Como ganhar XP:</span>
+                <span>Check-in +25 XP</span>
+                <span aria-hidden="true">·</span>
+                <span>Flashcards +10 XP</span>
+                <span aria-hidden="true">·</span>
+                <span>Aula concluída +80 XP</span>
+                <span aria-hidden="true">·</span>
+                <span>Prova final +250 XP</span>
               </div>
             </div>
           </div>

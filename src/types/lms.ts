@@ -356,6 +356,30 @@ export interface AchievementItem {
   unlockedAt?: string | null;
 }
 
+export interface GamificationDayActivity {
+  date: string;
+  weekdayShort: string;
+  isToday: boolean;
+  active: boolean;
+  xpEarned: number;
+}
+
+export interface GamificationSummary {
+  xpPoints: number;
+  xpLevel: number;
+  xpTitle: string;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  xpProgressPct: number;
+  xpToday: number;
+  dailyXpGoal: number;
+  streakDays: number;
+  bestStreakDays: number;
+  studiedToday: boolean;
+  dailyCheckInClaimed: boolean;
+  last7Days: GamificationDayActivity[];
+}
+
 export interface DashboardPayload {
   profile: UserProfile;
   subscription: SubscriptionInfo;
@@ -375,4 +399,5 @@ export interface DashboardPayload {
     placementUnlocksLevel: boolean;
     membershipPriceBrl: number;
   };
+  gamification?: GamificationSummary;
 }
