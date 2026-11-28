@@ -1043,8 +1043,23 @@ export function AdminCommandCenter() {
   };
 
   const handlePreviewSeed = (seed: LessonSeed) => {
-    const full = getFullLesson(seed.id, seed);
-    if (full) setPreviewFullLesson(full);
+    try {
+      const full = getFullLesson(seed.id || 'preview-draft', {
+        ...seed,
+        title: seed.title?.trim() || `Lesson ${seed.lessonNumber || 1} — ${seed.cefr || 'A1'}`,
+      });
+      if (full) {
+        setPreviewFullLesson(full);
+      } else {
+        setFeedback('Não foi possível montar a pré-visualização desta aula.');
+      }
+    } catch (err) {
+      setFeedback(
+        err instanceof Error
+          ? `Erro ao abrir pré-visualização: ${err.message}`
+          : 'Erro ao abrir pré-visualização da aula.'
+      );
+    }
   };
 
   const handleToggleLessonPublish = async (lesson: LessonSeed) => {

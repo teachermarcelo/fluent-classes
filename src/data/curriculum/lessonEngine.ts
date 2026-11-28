@@ -181,8 +181,24 @@ function deterministicShuffle<T>(items: T[], seedStr: string): T[] {
   return arr;
 }
 
+const DEFAULT_FALLBACK_VOCAB_TUPLES: [string, string, string, string, string][] = [
+  ['practice', 'praticar', '/ˈpræk.tɪs/', 'verb', 'Daily practice builds real fluency.'],
+  ['confidence', 'confiança', '/ˈkɒn.fɪ.dəns/', 'noun', 'Speaking aloud grows confidence fast.'],
+  ['fluency', 'fluência', '/ˈfluː.ən.si/', 'noun', 'Fluency comes from steady contact.'],
+  ['clarity', 'clareza', '/ˈklær.ə.ti/', 'noun', 'Focus on clarity in every sentence.'],
+  ['progress', 'progresso', '/ˈprɒɡ.res/', 'noun', 'Celebrate measurable weekly progress.'],
+];
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function uniqueOptions(items: string[]): string[] {
+  return Array.from(new Set(items.filter((s) => Boolean(s && s.trim()))));
+}
+
 /**
- * Hydrates any LessonSeed into a full, pedagogically rich 15-section interactive lesson.
+ * Hydrates any LessonSeed into a full, pedagogically rich interactive lesson.
  */
 export function getFullLesson(lessonId: string, customOverride?: Partial<LessonSeed>): FullLesson | null {
   const baseSeed = ALL_LESSONS_MAP.get(lessonId);
@@ -201,15 +217,9 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
           theme: customOverride.theme || 'Custom Lesson',
           grammarTopic: customOverride.grammarTopic || 'Core Structure',
           focusVocab:
-            customOverride.focusVocab && customOverride.focusVocab.length >= 3
+            Array.isArray(customOverride.focusVocab) && customOverride.focusVocab.length > 0
               ? customOverride.focusVocab
-              : [
-                  ['practice', 'praticar', '/ˈpræk.tɪs/', 'verb', 'Daily practice builds real fluency.'],
-                  ['confidence', 'confiança', '/ˈkɒn.fɪ.dəns/', 'noun', 'Speaking aloud grows confidence fast.'],
-                  ['fluency', 'fluência', '/ˈfluː.ən.si/', 'noun', 'Fluency comes from steady contact.'],
-                  ['clarity', 'clareza', '/ˈklær.ə.ti/', 'noun', 'Focus on clarity in every sentence.'],
-                  ['progress', 'progresso', '/ˈprɒɡ.res/', 'noun', 'Celebrate measurable weekly progress.'],
-                ],
+              : DEFAULT_FALLBACK_VOCAB_TUPLES,
           readingHeadline: customOverride.readingHeadline || customOverride.title,
           readingText:
             customOverride.readingText ||
@@ -246,23 +256,56 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
 
   if (!seed) return null;
 
-  const vocabulary: VocabularyItem[] = seed.focusVocab.map(([word, translationPt, ipa, partOfSpeech, exampleEn], idx) => ({
-    id: `${seed.id}-v${idx + 1}`,
-    word,
-    translationPt,
-    ipa,
-    partOfSpeech,
-    exampleEn,
-    examplePt: `Exemplo com "${word}" (${translationPt}).`,
-    cefr: seed.cefr,
-  }));
+  const rawVocabTuples =
+    Array.isArray(seed.focusVocab) && seed.focusVocab.length > 0
+      ? seed.focusVocab
+      : DEFAULT_FALLBACK_VOCAB_TUPLES;
 
-  const [v0, v1, v2, v3, v4] = vocabulary;
-  const targetSentence = v0.exampleEn.replace(/[.!?]+$/, '');
+  const vocabulary: VocabularyItem[] = rawVocabTuples.map((tuple, idx) => {
+    const word = String(tuple?.[0] || DEFAULT_FALLBACK_VOCAB_TUPLES[idx % 5][0]).trim();
+    const translationPt = String(tuple?.[1] || word).trim();
+    const ipa = String(tuple?.[2] || '').trim();
+    const partOfSpeech = String(tuple?.[3] || 'expression').trim();
+    const exampleEn = String(tuple?.[4] || `We use "${word}" in natural English conversation.`).trim();
+    return {
+      id: `${seed.id}-v${idx + 1}`,
+      word,
+      translationPt,
+      ipa,
+      partOfSpeech,
+      exampleEn,
+      examplePt: `Exemplo com "${word}" (${translationPt}).`,
+      cefr: seed.cefr,
+    };
+  });
+
+  // Safe 5-item pool for auto-generated distractors/exercises even when a custom lesson has 1–3 words
+  const safePool: VocabularyItem[] = [...vocabulary];
+  for (let i = 0; safePool.length < 5 && i < DEFAULT_FALLBACK_VOCAB_TUPLES.length; i++) {
+    const [word, translationPt, ipa, partOfSpeech, exampleEn] = DEFAULT_FALLBACK_VOCAB_TUPLES[i];
+    if (!safePool.some((v) => v.word.toLowerCase() === word.toLowerCase())) {
+      safePool.push({
+        id: `${seed.id}-fb${i + 1}`,
+        word,
+        translationPt,
+        ipa,
+        partOfSpeech,
+        exampleEn,
+        examplePt: `Exemplo com "${word}" (${translationPt}).`,
+        cefr: seed.cefr,
+      });
+    }
+  }
+  while (safePool.length < 5) {
+    safePool.push(safePool[safePool.length % vocabulary.length]);
+  }
+
+  const [v0, v1, v2, v3, v4] = safePool;
+  const targetSentence = (v0.exampleEn || `Practice ${v0.word} every day`).replace(/[.!?]+$/, '');
   const tokens = targetSentence.split(/\s+/).filter(Boolean);
   const scrambled = deterministicShuffle(tokens, `${seed.id}-order`);
 
-  const distractorPool = [v0.translationPt, v1.translationPt, v2.translationPt, v3.translationPt];
+  const distractorPool = uniqueOptions([v0.translationPt, v1.translationPt, v2.translationPt, v3.translationPt]);
   const warmUpOptions = deterministicShuffle(distractorPool, `${seed.id}-warm`);
 
   const grammarExercises = [
@@ -300,7 +343,7 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       id: `${seed.id}-g3`,
       prompt: `No contexto desta aula (${seed.cefr}), qual tradução representa melhor "${v2.word}" (${v2.partOfSpeech})?`,
       options: deterministicShuffle(
-        [v2.translationPt, v0.translationPt, v3.translationPt, v4 ? v4.translationPt : 'nenhuma das anteriores'],
+        uniqueOptions([v2.translationPt, v0.translationPt, v3.translationPt, v4 ? v4.translationPt : 'nenhuma das anteriores']),
         `${seed.id}-g3`
       ),
       correctAnswer: v2.translationPt,
@@ -314,7 +357,7 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       skill: 'vocabulary',
       format: 'multiple_choice',
       prompt: `Qual é o significado em português de "${v0.word}" (${v0.ipa})?`,
-      options: deterministicShuffle([v0.translationPt, v1.translationPt, v2.translationPt, v3.translationPt], `${seed.id}-q1`),
+      options: deterministicShuffle(uniqueOptions([v0.translationPt, v1.translationPt, v2.translationPt, v3.translationPt]), `${seed.id}-q1`),
       correctAnswer: v0.translationPt,
       explanationPt: `"${v0.word}" traduz-se como "${v0.translationPt}". Exemplo: ${v0.exampleEn}`,
       topicTag: `${seed.cefr} Vocabulary: ${seed.theme}`,
@@ -354,7 +397,7 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       prompt: `Ouça o trecho e identifique qual palavra-chave desta aula aparece no exemplo falado:`,
       audioScript: v4 ? v4.exampleEn : v1.exampleEn,
       options: deterministicShuffle(
-        [v4 ? v4.word : v1.word, v0.word, v2.word, v3.word],
+        uniqueOptions([v4 ? v4.word : v1.word, v0.word, v2.word, v3.word]),
         `${seed.id}-q4`
       ),
       correctAnswer: v4 ? v4.word : v1.word,
@@ -365,7 +408,7 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       id: `${seed.id}-q5`,
       skill: 'vocabulary',
       format: 'fill_blank',
-      prompt: `Complete com a palavra em inglês que significa "${v1.translationPt}": "${v1.exampleEn.replace(new RegExp(v1.word, 'i'), '_____')}"`,
+      prompt: `Complete com a palavra em inglês que significa "${v1.translationPt}": "${v1.exampleEn.replace(new RegExp(escapeRegExp(v1.word), 'i'), '_____')}"`,
       correctAnswer: v1.word,
       explanationPt: `A palavra exata é "${v1.word}" (${v1.translationPt}).`,
       topicTag: `${seed.cefr} Contextual Usage`,
