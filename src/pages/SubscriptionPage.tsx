@@ -23,6 +23,7 @@ interface MpConfigStatus {
   env: 'sandbox' | 'production';
   priceBrl: number;
   billingCycle: string;
+  acceptedMethods?: string[];
 }
 
 export function SubscriptionPage({
@@ -36,6 +37,7 @@ export function SubscriptionPage({
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
   const [mpStatus, setMpStatus] = useState<MpConfigStatus | null>(null);
   const [payerEmail, setPayerEmail] = useState<string>(profile?.email || '');
+  const [paymentMode, setPaymentMode] = useState<'checkout_pro' | 'recurring'>('checkout_pro');
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -71,10 +73,13 @@ export function SubscriptionPage({
     loadSubscriptionData();
   }, [dashboard?.subscription?.status]);
 
-  // Automatically verify real payment status on server when returning from Mercado Pago
+  // Automatically verify real payment status on server when returning from Mercado Pago (PIX, Boleto, Card or Preapproval)
   useEffect(() => {
-    if (returnState && sub?.mpPreapprovalId) {
-      handleSyncStatus(true);
+    if (!returnState) return;
+    const params = new URLSearchParams(window.location.search);
+    const returnedPaymentId = params.get('payment_id') || params.get('collection_id') || undefined;
+    if (returnedPaymentId || sub?.mpPreapprovalId) {
+      void handleSyncStatus(true, returnedPaymentId);
     }
   }, [returnState, sub?.mpPreapprovalId]);
 
@@ -92,16 +97,20 @@ export function SubscriptionPage({
         env?: string;
       }>('/api/subscriptions/checkout', {
         method: 'POST',
-        body: { payerEmail: payerEmail.trim() || profile?.email },
+        body: {
+          payerEmail: payerEmail.trim() || profile?.email,
+          paymentMode,
+        },
       });
 
       if (res.checkoutUrl && /^https:\/\//i.test(res.checkoutUrl)) {
         setCheckoutLink(res.checkoutUrl);
         setNotice(
-          'Link de assinatura mensal criado no Mercado Pago! Redirecionando para o checkout seguro...'
+          paymentMode === 'checkout_pro'
+            ? 'Checkout Mercado Pago (PIX, Boleto, Cartão e Saldo) gerado! Redirecionando...'
+            : 'Link de assinatura mensal recorrente criado no Mercado Pago! Redirecionando...'
         );
         await refreshDashboard();
-        // Safe top-level navigation (avoids window.open popup blocks inside iframe)
         try {
           if (window.top && window.top !== window) {
             window.top.location.href = res.checkoutUrl;
@@ -109,17 +118,16 @@ export function SubscriptionPage({
             window.location.href = res.checkoutUrl;
           }
         } catch {
-          // If cross-origin frame prevents top redirect, the explicit anchor button stays visible below
+          // Explicit anchor button remains visible below
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao iniciar checkout mensal do Mercado Pago.');
+      setError(err instanceof Error ? err.message : 'Erro ao iniciar checkout do Mercado Pago.');
     } finally {
       setBusy(false);
     }
   };
 
-  // Auto-launch Mercado Pago checkout when arriving via /checkout
   useEffect(() => {
     if (autoCheckout && !autoTriggered && !isSubscribed && profile?.email) {
       setAutoTriggered(true);
@@ -127,7 +135,7 @@ export function SubscriptionPage({
     }
   }, [autoCheckout, autoTriggered, isSubscribed, profile?.email]);
 
-  const handleSyncStatus = async (silent = false) => {
+  const handleSyncStatus = async (silent = false, paymentIdOverride?: string) => {
     setSyncing(true);
     if (!silent) {
       setError(null);
@@ -136,12 +144,15 @@ export function SubscriptionPage({
     try {
       const res = await apiRequest<{ synced: boolean; status: string; message?: string }>(
         '/api/subscriptions/sync',
-        { method: 'POST' }
+        {
+          method: 'POST',
+          body: paymentIdOverride ? { paymentId: paymentIdOverride } : {},
+        }
       );
       await Promise.all([refreshDashboard(), loadSubscriptionData()]);
       if (!silent) {
         if (res.status === 'active' || res.status === 'authorized') {
-          setNotice('Assinatura mensal confirmada pelo Mercado Pago! Seu acesso total está ativo.');
+          setNotice('Pagamento confirmado pelo Mercado Pago! Seu acesso total está ativo.');
         } else if (res.message) {
           setNotice(res.message);
         } else {
@@ -163,7 +174,7 @@ export function SubscriptionPage({
     setNotice(null);
     try {
       await apiRequest('/api/subscriptions/cancel', { method: 'POST' });
-      setNotice('Assinatura mensal cancelada com sucesso. Não haverá novas cobranças recorrentes.');
+      setNotice('Assinatura cancelada com sucesso. Não haverá novas cobranças.');
       await Promise.all([refreshDashboard(), loadSubscriptionData()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao cancelar assinatura.');
@@ -173,7 +184,7 @@ export function SubscriptionPage({
   };
 
   const statusLabels: Record<string, { label: string; tone: string }> = {
-    active: { label: 'Ativa • Renovação Mensal', tone: 'text-emerald-200 bg-emerald-500/20 border-emerald-400/45' },
+    active: { label: 'Ativa • Acesso Total', tone: 'text-emerald-200 bg-emerald-500/20 border-emerald-400/45' },
     authorized: { label: 'Autorizada • Mensal', tone: 'text-emerald-200 bg-emerald-500/20 border-emerald-400/45' },
     pending: { label: 'Aguardando Confirmação', tone: 'text-amber-200 bg-amber-500/20 border-amber-400/45' },
     past_due: { label: 'Pagamento Pendente (Carência)', tone: 'text-orange-200 bg-orange-500/20 border-orange-400/45' },
@@ -185,8 +196,8 @@ export function SubscriptionPage({
 
   return (
     <AppLayout
-      title="Minha Assinatura Mensal"
-      subtitle={`FLUENT IMMERSION MEMBERSHIP • R$ ${price.toFixed(2).replace('.', ',')}/mês com cobrança recorrente segura via Mercado Pago`}
+      title="Minha Assinatura"
+      subtitle={`FLUENT IMMERSION MEMBERSHIP • R$ ${price.toFixed(2).replace('.', ',')}/mês via PIX, Boleto, Cartão ou Saldo Mercado Pago`}
     >
       <div className="space-y-6 max-w-4xl">
         {returnState === 'success' && (
@@ -194,7 +205,7 @@ export function SubscriptionPage({
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
             <div>
               <strong>Retorno do Mercado Pago recebido!</strong> Consultamos automaticamente o servidor do Mercado Pago
-              para confirmar sua assinatura mensal. Caso ainda apareça pendente, clique em "Verificar Status Agora".
+              para confirmar seu pagamento (PIX, Boleto ou Cartão). Caso ainda apareça pendente, clique em "Verificar Status Agora".
             </div>
           </div>
         )}
@@ -203,8 +214,8 @@ export function SubscriptionPage({
           <div className="rounded-2xl bg-amber-500/15 border border-amber-400/40 p-5 flex items-start gap-3 text-sm text-amber-100">
             <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <strong>Pagamento mensal em processamento.</strong> Assim que o Mercado Pago aprovar a recorrência, o
-              webhook autenticado atualizará sua conta automaticamente.
+              <strong>Pagamento em processamento (PIX ou Boleto).</strong> Assim que o Mercado Pago compensar o pagamento,
+              sua conta será liberada automaticamente ou ao clicar em "Verificar Status Agora".
             </div>
           </div>
         )}
@@ -225,8 +236,8 @@ export function SubscriptionPage({
         {checkoutLink && (
           <div className="rounded-2xl bg-amber-400/15 border border-amber-400/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="text-sm text-amber-100">
-              <strong>Checkout mensal pronto!</strong> Se o redirecionamento não abriu automaticamente, clique no botão
-              ao lado para finalizar sua assinatura de R$ {price.toFixed(2).replace('.', ',')}/mês no Mercado Pago.
+              <strong>Checkout pronto!</strong> Se o redirecionamento não abriu automaticamente, clique no botão ao lado
+              para pagar R$ {price.toFixed(2).replace('.', ',')} no Mercado Pago.
             </div>
             <a
               href={checkoutLink}
@@ -246,7 +257,7 @@ export function SubscriptionPage({
             <div>
               <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-amber-300">
                 <Crown className="w-4 h-4 fill-amber-400/30" />
-                <span>PLANO ÚNICO MENSAL • RECORRÊNCIA MERCADO PAGO</span>
+                <span>PIX • BOLETO • CARTÃO DE CRÉDITO/DÉBITO • SALDO MP</span>
               </div>
               <h2 className="font-display font-extrabold text-2xl text-white mt-1.5">
                 {sub?.planName || 'FLUENT IMMERSION MEMBERSHIP'}
@@ -269,7 +280,7 @@ export function SubscriptionPage({
                 <span className="text-sm font-normal text-indigo-200">/mês</span>
               </div>
               <p className="text-xs text-emerald-300 font-semibold mt-1">
-                Cobrança mensal automática • Cancele quando quiser
+                Aprovação instantânea via PIX ou Cartão • Cancele quando quiser
               </p>
             </div>
           </div>
@@ -279,14 +290,14 @@ export function SubscriptionPage({
               <span className="inline-flex items-center gap-2">
                 <CalendarClock className="w-4 h-4 text-emerald-400" />
                 <span>
-                  Próxima renovação mensal:{' '}
+                  Acesso válido até:{' '}
                   <strong className="text-white">
                     {new Date(sub.currentPeriodEnd).toLocaleDateString('pt-BR')}
                   </strong>
                 </span>
               </span>
               {sub.mpPreapprovalId && (
-                <span className="font-mono text-indigo-300">ID MP: {sub.mpPreapprovalId}</span>
+                <span className="font-mono text-indigo-300">Ref MP: {sub.mpPreapprovalId}</span>
               )}
             </div>
           )}
@@ -295,7 +306,7 @@ export function SubscriptionPage({
             {[
               'Todos os 6 níveis CEFR (A1 ao C2 — 360 aulas)',
               'Business English, Biblical English e Kids English (90 aulas)',
-              'Exames finais de 40 questões e certificados verificáveis',
+              'Exames finais de 40 questões e certificados verificáveis em PDF',
               'Assistente de IA, Flashcards SRS, Listening e Speaking Lab',
             ].map((item) => (
               <div key={item} className="flex items-start gap-2">
@@ -306,7 +317,58 @@ export function SubscriptionPage({
           </div>
 
           {!isSubscribed ? (
-            <form onSubmit={handleCheckout} className="space-y-4 pt-2">
+            <form onSubmit={handleCheckout} className="space-y-5 pt-2">
+              {/* Payment Mode Choice: Checkout Pro (PIX, Boleto, Card, Balance) vs Recurring Card */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-indigo-200">Escolha como prefere pagar:</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMode('checkout_pro')}
+                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                      paymentMode === 'checkout_pro'
+                        ? 'bg-emerald-500/15 border-emerald-400 text-white shadow-lg shadow-emerald-950/30'
+                        : 'bg-[#0F123B] border-indigo-400/25 text-indigo-200 hover:border-indigo-300/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display font-bold text-sm text-white">
+                        PIX, Boleto, Cartão ou Saldo
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-400/20 text-emerald-200 text-[10px] font-bold uppercase">
+                        Recomendado
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-indigo-200/85 mt-1.5 leading-relaxed">
+                      Acesso completo por 30 dias com todos os meios liberados no Mercado Pago (PIX instantâneo, Boleto
+                      bancário, Crédito, Débito e Saldo).
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMode('recurring')}
+                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                      paymentMode === 'recurring'
+                        ? 'bg-violet-500/20 border-violet-400 text-white shadow-lg shadow-violet-950/30'
+                        : 'bg-[#0F123B] border-indigo-400/25 text-indigo-200 hover:border-indigo-300/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display font-bold text-sm text-white">
+                        Cartão Recorrente Automático
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-violet-400/20 text-violet-200 text-[10px] font-bold uppercase">
+                        Mensal
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-indigo-200/85 mt-1.5 leading-relaxed">
+                      Cobrança automática todo mês no cartão de crédito via assinatura Mercado Pago (cancele em 1 clique).
+                    </p>
+                  </button>
+                </div>
+              </div>
+
               <div className="max-w-md">
                 <label className="block text-xs font-semibold text-indigo-200 mb-1.5">
                   E-mail do pagador no Mercado Pago
@@ -320,7 +382,7 @@ export function SubscriptionPage({
                   className="w-full px-4 py-2.5 rounded-xl bg-[#0F123B] border border-indigo-400/30 focus:border-amber-400 focus:outline-none text-sm text-white"
                 />
                 <p className="text-[11px] text-indigo-300/85 mt-1">
-                  Use o e-mail da sua conta Mercado Pago (ou e-mail de comprador de teste se estiver em modo Sandbox).
+                  Use o e-mail para receber o comprovante e liberar seu acesso automaticamente.
                 </p>
               </div>
 
@@ -334,21 +396,21 @@ export function SubscriptionPage({
                   <span>
                     {busy
                       ? 'Conectando ao Mercado Pago...'
-                      : `Assinar Mensal (R$ ${price.toFixed(2).replace('.', ',')}/mês)`}
+                      : paymentMode === 'checkout_pro'
+                        ? `Pagar com PIX, Boleto ou Cartão (R$ ${price.toFixed(2).replace('.', ',')})`
+                        : `Assinar no Cartão Recorrente (R$ ${price.toFixed(2).replace('.', ',')}/mês)`}
                   </span>
                 </button>
 
-                {sub?.mpPreapprovalId && (
-                  <button
-                    type="button"
-                    disabled={syncing}
-                    onClick={() => handleSyncStatus(false)}
-                    className="px-4 py-3.5 rounded-xl bg-[#20266A] hover:bg-[#2A3184] border border-indigo-400/35 text-indigo-100 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-                    <span>{syncing ? 'Verificando...' : 'Verificar Status Agora'}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={syncing}
+                  onClick={() => handleSyncStatus(false)}
+                  className="px-4 py-3.5 rounded-xl bg-[#20266A] hover:bg-[#2A3184] border border-indigo-400/35 text-indigo-100 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+                  <span>{syncing ? 'Verificando...' : 'Já Paguei — Verificar Status Agora'}</span>
+                </button>
               </div>
             </form>
           ) : (
@@ -368,7 +430,7 @@ export function SubscriptionPage({
                 onClick={handleCancel}
                 className="px-5 py-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 text-sm font-semibold cursor-pointer"
               >
-                {busy ? 'Cancelando...' : 'Cancelar Assinatura Mensal'}
+                {busy ? 'Cancelando...' : 'Cancelar Assinatura'}
               </button>
             </div>
           )}
@@ -376,18 +438,18 @@ export function SubscriptionPage({
           <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-indigo-200/85">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              Pagamento recorrente oficial Mercado Pago com verificação por webhook assinado
+              Pagamento oficial Mercado Pago (PIX, Boleto, Cartão e Saldo) com verificação segura no servidor
             </span>
           </div>
         </div>
 
         {/* Payment History */}
         <div className="rounded-3xl bg-[#15184B] border border-indigo-400/20 p-6 shadow-xl">
-          <h3 className="font-display font-bold text-lg text-white mb-4">Histórico de Cobranças Mensais</h3>
+          <h3 className="font-display font-bold text-lg text-white mb-4">Histórico de Pagamentos</h3>
           {transactions.length === 0 ? (
             <p className="text-sm text-indigo-200/80">
-              Nenhuma cobrança confirmada registrada ainda. Quando sua assinatura mensal for processada pelo Mercado
-              Pago, cada recibo aparecerá aqui automaticamente.
+              Nenhum pagamento confirmado registrado ainda. Quando seu pagamento via PIX, Boleto ou Cartão for aprovado
+              pelo Mercado Pago, cada recibo aparecerá aqui automaticamente.
             </p>
           ) : (
             <div className="overflow-x-auto">

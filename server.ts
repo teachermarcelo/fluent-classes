@@ -265,6 +265,11 @@ const additiveCustomCols: [string, string][] = [
   ['materials_json', "TEXT NOT NULL DEFAULT '[]'"],
   ['objectives_json', "TEXT NOT NULL DEFAULT '[]'"],
   ['is_free_preview', 'INTEGER NOT NULL DEFAULT 0'],
+  ['section_order_json', "TEXT NOT NULL DEFAULT '[]'"],
+  ['hidden_sections_json', "TEXT NOT NULL DEFAULT '[]'"],
+  ['speaking_json', "TEXT NOT NULL DEFAULT 'null'"],
+  ['exercises_json', "TEXT NOT NULL DEFAULT '[]'"],
+  ['writing_model_answer', "TEXT NOT NULL DEFAULT ''"],
 ];
 for (const [col, def] of additiveCustomCols) {
   if (!customLessonCols.includes(col)) {
@@ -910,6 +915,10 @@ export function createApiApp() {
     let focusVocab: unknown[] = [];
     let materials: unknown[] = [];
     let customObjectives: string[] = [];
+    let sectionOrder: string[] = [];
+    let hiddenSections: string[] = [];
+    let customSpeaking: Record<string, unknown> | null = null;
+    let customQuiz: unknown[] = [];
     try {
       focusVocab = JSON.parse(String(r.focus_vocab_json || '[]'));
     } catch {
@@ -924,6 +933,32 @@ export function createApiApp() {
       customObjectives = JSON.parse(String(r.objectives_json || '[]'));
     } catch {
       customObjectives = [];
+    }
+    try {
+      const parsedOrder = JSON.parse(String(r.section_order_json || '[]'));
+      if (Array.isArray(parsedOrder)) sectionOrder = parsedOrder.map(String);
+    } catch {
+      sectionOrder = [];
+    }
+    try {
+      const parsedHidden = JSON.parse(String(r.hidden_sections_json || '[]'));
+      if (Array.isArray(parsedHidden)) hiddenSections = parsedHidden.map(String);
+    } catch {
+      hiddenSections = [];
+    }
+    try {
+      const parsedSpeaking = JSON.parse(String(r.speaking_json || 'null'));
+      if (parsedSpeaking && typeof parsedSpeaking === 'object') {
+        customSpeaking = parsedSpeaking as Record<string, unknown>;
+      }
+    } catch {
+      customSpeaking = null;
+    }
+    try {
+      const parsedQuiz = JSON.parse(String(r.exercises_json || '[]'));
+      if (Array.isArray(parsedQuiz)) customQuiz = parsedQuiz;
+    } catch {
+      customQuiz = [];
     }
 
     return {
@@ -945,6 +980,7 @@ export function createApiApp() {
       readingPt: r.reading_pt,
       listeningDialogue: r.listening_dialogue,
       writingPromptPt: r.writing_prompt_pt,
+      writingModelAnswer: String(r.writing_model_answer || ''),
       focusVocab,
       videoUrl: String(r.video_url || ''),
       youtubeUrl: String(r.youtube_url || ''),
@@ -953,6 +989,10 @@ export function createApiApp() {
       htmlContent: String(r.html_content || ''),
       materials,
       customObjectives,
+      sectionOrder: sectionOrder.length > 0 ? sectionOrder : undefined,
+      hiddenSections: hiddenSections.length > 0 ? hiddenSections : undefined,
+      customSpeaking,
+      customQuiz: customQuiz.length > 0 ? customQuiz : undefined,
       isFreePreview: Boolean(r.is_free_preview),
       isPublished: Boolean(r.is_published),
       updatedAt: r.updated_at,
@@ -1945,6 +1985,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       env: cfg.env,
       priceBrl: settings.membershipPriceBrl,
       billingCycle: 'monthly',
+      acceptedMethods: ['PIX', 'Boleto Bancário', 'Cartão de Crédito', 'Cartão de Débito', 'Saldo Mercado Pago'],
     });
   });
 
@@ -1957,15 +1998,18 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       res.status(503).json({
         configured: false,
         error:
-          'O checkout mensal do Mercado Pago aguarda o token MERCADOPAGO_ACCESS_TOKEN nos Segredos do servidor (Settings → Secrets). Por segurança, a plataforma nunca aprova assinaturas simuladas.',
+          'O checkout do Mercado Pago aguarda o token MERCADOPAGO_ACCESS_TOKEN nos Segredos do servidor (Settings → Secrets). Por segurança, a plataforma nunca aprova assinaturas simuladas.',
       });
       return;
     }
 
-    const body = (req.body || {}) as { payerEmail?: string };
-    const candidateEmail = typeof body.payerEmail === 'string' && body.payerEmail.trim()
-      ? body.payerEmail.trim().toLowerCase()
-      : req.authUser!.email;
+    const body = (req.body || {}) as { payerEmail?: string; paymentMode?: 'checkout_pro' | 'recurring' };
+    const paymentMode: 'checkout_pro' | 'recurring' =
+      body.paymentMode === 'recurring' ? 'recurring' : 'checkout_pro';
+    const candidateEmail =
+      typeof body.payerEmail === 'string' && body.payerEmail.trim()
+        ? body.payerEmail.trim().toLowerCase()
+        : req.authUser!.email;
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidateEmail)) {
       res.status(400).json({ error: 'Informe um e-mail de pagador válido para o Mercado Pago.' });
@@ -1973,6 +2017,95 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     }
 
     try {
+      const unitPrice = Number(settings.membershipPriceBrl.toFixed(2));
+      const isHttpsPublic = cfg.publicBaseUrl.startsWith('https://');
+
+      if (paymentMode === 'checkout_pro') {
+        // Mercado Pago Checkout Pro authorizes PIX, Boleto, Credit Card, Debit Card, and Mercado Pago Balance
+        const prefPayload: Record<string, unknown> = {
+          items: [
+            {
+              id: 'fluent-immersion-30d',
+              title: 'Fluent Immersion - Acesso 30 dias (A1-C2)',
+              description: 'Todos os níveis A1 ao C2, Business, Biblical, Kids e Certificados PDF',
+              quantity: 1,
+              currency_id: 'BRL',
+              unit_price: unitPrice,
+            },
+          ],
+          payer: {
+            email: candidateEmail,
+          },
+          external_reference: userId,
+          statement_descriptor: 'FLUENT IMMERSION',
+          payment_methods: {
+            excluded_payment_methods: [],
+            excluded_payment_types: [],
+            installments: 12,
+          },
+          back_urls: {
+            success: `${cfg.publicBaseUrl}/payment/success`,
+            pending: `${cfg.publicBaseUrl}/payment/pending`,
+            failure: `${cfg.publicBaseUrl}/subscription?checkoutError=${encodeURIComponent(
+              'Pagamento não concluído. Você pode tentar novamente com PIX, Boleto ou Cartão.'
+            )}`,
+          },
+        };
+        if (isHttpsPublic) {
+          prefPayload.auto_return = 'approved';
+          prefPayload.notification_url = cfg.webhookUrl;
+        }
+
+        const mpRes = await fetch('https://api.mercadopago.com/checkout/preferences', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cfg.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(prefPayload),
+        });
+
+        const mpData = (await mpRes.json()) as {
+          id?: string;
+          init_point?: string;
+          sandbox_init_point?: string;
+          message?: string;
+          cause?: { description?: string }[];
+        };
+
+        const checkoutUrl =
+          cfg.env === 'sandbox' ? mpData.sandbox_init_point || mpData.init_point : mpData.init_point;
+
+        if (!mpRes.ok || !checkoutUrl || !mpData.id) {
+          const detail = mpData.cause?.[0]?.description || mpData.message;
+          res.status(502).json({
+            error:
+              detail ||
+              'Não foi possível gerar o Checkout Pro (PIX/Boleto/Cartão) no Mercado Pago. Verifique seu Access Token.',
+          });
+          return;
+        }
+
+        const now = new Date().toISOString();
+        db.prepare(
+          `INSERT INTO subscriptions (id, user_id, mp_preapproval_id, plan_name, price_brl, status, updated_at)
+           VALUES (?, ?, ?, 'FLUENT IMMERSION MEMBERSHIP', ?, 'pending', ?)
+           ON CONFLICT(user_id) DO UPDATE SET mp_preapproval_id = excluded.mp_preapproval_id, status = 'pending', updated_at = excluded.updated_at`
+        ).run(crypto.randomUUID(), userId, `pref:${mpData.id}`, settings.membershipPriceBrl, now);
+
+        res.json({
+          configured: true,
+          env: cfg.env,
+          paymentMode: 'checkout_pro',
+          checkoutUrl,
+          preferenceId: mpData.id,
+          preapprovalId: `pref:${mpData.id}`,
+          status: 'pending',
+        });
+        return;
+      }
+
+      // Optional recurring credit card subscription (/preapproval)
       const mpPayload: Record<string, unknown> = {
         reason: 'Fluent Immersion - Plano Mensal (A1-C2)',
         external_reference: userId,
@@ -1980,7 +2113,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
         auto_recurring: {
           frequency: 1,
           frequency_type: 'months',
-          transaction_amount: Number(settings.membershipPriceBrl.toFixed(2)),
+          transaction_amount: unitPrice,
           currency_id: 'BRL',
         },
         back_url: cfg.backUrl,
@@ -2024,6 +2157,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       res.json({
         configured: true,
         env: cfg.env,
+        paymentMode: 'recurring',
         checkoutUrl,
         preapprovalId: mpData.id,
         status: 'pending',
@@ -2033,7 +2167,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     }
   });
 
-  // Authoritative server-side status check against Mercado Pago API (strictly scoped to current user)
+  // Authoritative server-side status check against Mercado Pago API (supports Checkout Pro PIX/Boleto/Card & Preapproval)
   app.post('/api/subscriptions/sync', requireAuth, async (req: AuthedRequest, res) => {
     const userId = req.authUser!.id;
     const cfg = getMercadoPagoConfig();
@@ -2042,18 +2176,91 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       return;
     }
 
+    const body = (req.body || {}) as { paymentId?: string };
+    const suppliedPaymentId = typeof body.paymentId === 'string' ? body.paymentId.trim() : '';
+
     const sub = db
       .prepare('SELECT mp_preapproval_id, status FROM subscriptions WHERE user_id = ?')
       .get(userId) as { mp_preapproval_id?: string | null; status?: string } | undefined;
 
-    const preapprovalId = sub?.mp_preapproval_id || '';
-    if (!preapprovalId || !isSafeMercadoPagoId(preapprovalId)) {
-      res.json({ synced: false, status: sub?.status || 'none', message: 'Nenhuma assinatura pendente vinculada à conta.' });
-      return;
-    }
-
     try {
-      const mpRes = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(preapprovalId)}`, {
+      // 1) Direct Checkout Pro payment verification via payment_id / collection_id returned by Mercado Pago
+      if (suppliedPaymentId && isSafeMercadoPagoId(suppliedPaymentId)) {
+        const payRes = await fetch(
+          `https://api.mercadopago.com/v1/payments/${encodeURIComponent(suppliedPaymentId)}`,
+          { headers: { Authorization: `Bearer ${cfg.token}` } }
+        );
+        if (payRes.ok) {
+          const payment = (await payRes.json()) as Record<string, unknown>;
+          if (payment.external_reference && String(payment.external_reference) !== userId) {
+            res.status(403).json({ error: 'Pagamento não pertence ao usuário autenticado.' });
+            return;
+          }
+          const result = applyMercadoPagoUpdate({
+            userId,
+            preapprovalId: sub?.mp_preapproval_id || null,
+            resourceId: suppliedPaymentId,
+            mpStatus: String(payment.status || 'pending'),
+            amountBrl: Number(payment.transaction_amount || getAdminSettingsObject().membershipPriceBrl),
+            rawPayload: payment,
+          });
+          res.json({
+            synced: true,
+            status: result.status,
+            currentPeriodEnd: result.currentPeriodEnd,
+            paymentMethod: payment.payment_method_id ? String(payment.payment_method_id) : undefined,
+          });
+          return;
+        }
+      }
+
+      const storedRef = sub?.mp_preapproval_id || '';
+
+      // 2) If Checkout Pro preference (pref:...) or no preapproval ID, query Mercado Pago Payments Search by external_reference
+      if (!storedRef || storedRef.startsWith('pref:')) {
+        const searchRes = await fetch(
+          `https://api.mercadopago.com/v1/payments/search?external_reference=${encodeURIComponent(userId)}&sort=date_created&criteria=desc&limit=5`,
+          { headers: { Authorization: `Bearer ${cfg.token}` } }
+        );
+        if (searchRes.ok) {
+          const searchData = (await searchRes.json()) as { results?: Record<string, unknown>[] };
+          const results = Array.isArray(searchData.results) ? searchData.results : [];
+          const bestPayment =
+            results.find((p) => String(p.status || '').toLowerCase() === 'approved') || results[0];
+          if (bestPayment && bestPayment.id) {
+            const result = applyMercadoPagoUpdate({
+              userId,
+              preapprovalId: storedRef || null,
+              resourceId: String(bestPayment.id),
+              mpStatus: String(bestPayment.status || 'pending'),
+              amountBrl: Number(bestPayment.transaction_amount || getAdminSettingsObject().membershipPriceBrl),
+              rawPayload: bestPayment,
+            });
+            res.json({
+              synced: true,
+              status: result.status,
+              currentPeriodEnd: result.currentPeriodEnd,
+              paymentMethod: bestPayment.payment_method_id ? String(bestPayment.payment_method_id) : undefined,
+            });
+            return;
+          }
+        }
+        res.json({
+          synced: false,
+          status: sub?.status || 'none',
+          message:
+            'Aguardando confirmação do pagamento (PIX ou Boleto). Assim que o Mercado Pago aprovar, seu acesso é liberado automaticamente.',
+        });
+        return;
+      }
+
+      // 3) Recurring preapproval sync
+      if (!isSafeMercadoPagoId(storedRef)) {
+        res.json({ synced: false, status: sub?.status || 'none', message: 'Nenhuma assinatura vinculada.' });
+        return;
+      }
+
+      const mpRes = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(storedRef)}`, {
         headers: { Authorization: `Bearer ${cfg.token}` },
       });
       if (!mpRes.ok) {
@@ -2061,7 +2268,6 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
         return;
       }
       const resource = (await mpRes.json()) as Record<string, unknown>;
-      // Enforce ownership verification against Mercado Pago external_reference when present
       if (resource.external_reference && String(resource.external_reference) !== userId) {
         res.status(403).json({ error: 'Assinatura não pertence ao usuário autenticado.' });
         return;
@@ -2070,8 +2276,8 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       const autoRec = (resource.auto_recurring || {}) as Record<string, unknown>;
       const result = applyMercadoPagoUpdate({
         userId,
-        preapprovalId,
-        resourceId: preapprovalId,
+        preapprovalId: storedRef,
+        resourceId: storedRef,
         mpStatus: String(resource.status || 'pending'),
         amountBrl: Number(autoRec.transaction_amount || getAdminSettingsObject().membershipPriceBrl),
         nextPaymentDate: resource.next_payment_date ? String(resource.next_payment_date) : null,
@@ -2080,7 +2286,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
 
       res.json({ synced: true, status: result.status, currentPeriodEnd: result.currentPeriodEnd });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Erro ao sincronizar assinatura.' });
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Erro ao sincronizar pagamento.' });
     }
   });
 
@@ -2096,7 +2302,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
 
     const cfg = getMercadoPagoConfig();
     const mpId = String(sub.mp_preapproval_id || '');
-    if (cfg.tokenReady && mpId && isSafeMercadoPagoId(mpId)) {
+    if (cfg.tokenReady && mpId && !mpId.startsWith('pref:') && isSafeMercadoPagoId(mpId)) {
       const mpRes = await fetch(`https://api.mercadopago.com/preapproval/${encodeURIComponent(mpId)}`, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
@@ -2407,14 +2613,28 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       ? body.customObjectives.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 8)
       : [];
 
+    const validSectionKeys = new Set(['video', 'reading', 'listening', 'speaking', 'writing', 'grammar', 'vocabulary', 'exercises']);
+    const sectionOrder = Array.isArray(body.sectionOrder)
+      ? body.sectionOrder.map(String).filter((k) => validSectionKeys.has(k))
+      : [];
+    const hiddenSections = Array.isArray(body.hiddenSections)
+      ? body.hiddenSections.map(String).filter((k) => validSectionKeys.has(k))
+      : [];
+    const customSpeaking =
+      body.customSpeaking && typeof body.customSpeaking === 'object' ? body.customSpeaking : null;
+    const customQuiz = Array.isArray(body.customQuiz) ? body.customQuiz.slice(0, 40) : [];
+    const writingModelAnswer =
+      typeof body.writingModelAnswer === 'string' ? body.writingModelAnswer.trim().slice(0, 4000) : '';
+
     db.prepare(
       `INSERT INTO custom_lessons (
         id, course_id, category, level_id, module_number, lesson_number, title, cefr, theme,
         grammar_topic, grammar_formula, grammar_note_pt, reading_headline, reading_text, reading_pt,
-        listening_dialogue, writing_prompt_pt, focus_vocab_json,
+        listening_dialogue, writing_prompt_pt, writing_model_answer, focus_vocab_json,
         video_url, youtube_url, audio_url, transcription, html_content, materials_json, objectives_json,
+        section_order_json, hidden_sections_json, speaking_json, exercises_json,
         is_free_preview, is_published, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       courseId,
@@ -2433,6 +2653,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       String(body.readingPt || `Bem-vindo à aula "${title}". Pratique aplicando ${grammarTopic} no inglês cotidiano.`).slice(0, 15000),
       String(body.listeningDialogue || transcription || `Teacher: Today our focus is ${title}. Listen and repeat aloud.`).slice(0, 15000),
       String(body.writingPromptPt || `Escreva um parágrafo em inglês sobre "${title}".`).slice(0, 2000),
+      writingModelAnswer,
       JSON.stringify(Array.isArray(body.focusVocab) && body.focusVocab.length ? body.focusVocab : defaultVocab),
       videoUrl,
       youtubeUrl,
@@ -2441,6 +2662,10 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       htmlContent,
       JSON.stringify(materials),
       JSON.stringify(customObjectives),
+      JSON.stringify(sectionOrder),
+      JSON.stringify(hiddenSections),
+      JSON.stringify(customSpeaking),
+      JSON.stringify(customQuiz),
       body.isFreePreview ? 1 : 0,
       body.isPublished === false ? 0 : 1,
       now
@@ -2466,10 +2691,14 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
         (typeof body.htmlContent === 'string' && body.htmlContent.trim()) ||
         (typeof body.readingText === 'string' && body.readingText.trim()) ||
         (typeof body.transcription === 'string' && body.transcription.trim()) ||
-        (typeof body.grammarTopic === 'string' && body.grammarTopic.trim())
+        (typeof body.listeningDialogue === 'string' && body.listeningDialogue.trim()) ||
+        (typeof body.grammarTopic === 'string' && body.grammarTopic.trim()) ||
+        (typeof body.writingPromptPt === 'string' && body.writingPromptPt.trim()) ||
+        (Array.isArray(body.focusVocab) && body.focusVocab.length > 0) ||
+        (Array.isArray(body.customQuiz) && body.customQuiz.length > 0)
     );
     if (!hasAnyContent) {
-      res.status(400).json({ error: 'Preencha ao menos um campo (título, link, texto ou HTML) para criar a aula.' });
+      res.status(400).json({ error: 'Preencha ao menos um bloco ou campo para criar a aula.' });
       return;
     }
 
@@ -2479,7 +2708,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     res.status(201).json({ id, ok: true, lesson: mapCustomLessonRow(createdRow) });
   });
 
-  // Guaranteed atomic bulk creation (supports unlimited topics, YouTube links, audio/video links, full lessons, or HTML blocks)
+  // Guaranteed atomic bulk creation (supports unlimited topics, YouTube links, audio/video links, full lessons, JSON, or HTML blocks)
   app.post('/api/admin/custom-lessons/bulk', requireAdmin, (req, res) => {
     const { lessons } = (req.body || {}) as { lessons?: Record<string, unknown>[] };
     if (!Array.isArray(lessons) || lessons.length === 0) {
@@ -2514,13 +2743,16 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       return;
     }
     const b = (req.body || {}) as Record<string, unknown>;
+    const validSectionKeys = new Set(['video', 'reading', 'listening', 'speaking', 'writing', 'grammar', 'vocabulary', 'exercises']);
     db.prepare(
       `UPDATE custom_lessons
        SET title = ?, course_id = ?, category = ?, level_id = ?, module_number = ?, lesson_number = ?,
            cefr = ?, theme = ?, grammar_topic = ?, grammar_formula = ?, grammar_note_pt = ?,
-           reading_text = ?, reading_pt = ?, listening_dialogue = ?, writing_prompt_pt = ?,
+           reading_headline = ?, reading_text = ?, reading_pt = ?, listening_dialogue = ?,
+           writing_prompt_pt = ?, writing_model_answer = ?, focus_vocab_json = ?,
            video_url = ?, youtube_url = ?, audio_url = ?, transcription = ?, html_content = ?,
-           materials_json = ?, objectives_json = ?, is_free_preview = ?, is_published = ?, updated_at = ?
+           materials_json = ?, objectives_json = ?, section_order_json = ?, hidden_sections_json = ?,
+           speaking_json = ?, exercises_json = ?, is_free_preview = ?, is_published = ?, updated_at = ?
        WHERE id = ?`
     ).run(
       String(b.title ?? existing.title),
@@ -2534,10 +2766,15 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       String(b.grammarTopic ?? existing.grammar_topic),
       String(b.grammarFormula ?? existing.grammar_formula),
       String(b.grammarNotePt ?? existing.grammar_note_pt),
+      String(b.readingHeadline ?? existing.reading_headline ?? existing.title),
       String(b.readingText ?? existing.reading_text),
       String(b.readingPt ?? existing.reading_pt),
       String(b.listeningDialogue ?? existing.listening_dialogue),
       String(b.writingPromptPt ?? existing.writing_prompt_pt),
+      b.writingModelAnswer !== undefined ? String(b.writingModelAnswer || '') : String(existing.writing_model_answer || ''),
+      b.focusVocab !== undefined
+        ? JSON.stringify(Array.isArray(b.focusVocab) ? b.focusVocab : [])
+        : String(existing.focus_vocab_json || '[]'),
       b.videoUrl !== undefined ? sanitizeOptionalHttpUrl(b.videoUrl) : String(existing.video_url || ''),
       b.youtubeUrl !== undefined ? sanitizeOptionalHttpUrl(b.youtubeUrl) : String(existing.youtube_url || ''),
       b.audioUrl !== undefined ? sanitizeOptionalHttpUrl(b.audioUrl) : String(existing.audio_url || ''),
@@ -2545,6 +2782,18 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       b.htmlContent !== undefined ? String(b.htmlContent || '') : String(existing.html_content || ''),
       b.materials !== undefined ? JSON.stringify(Array.isArray(b.materials) ? b.materials : []) : String(existing.materials_json || '[]'),
       b.customObjectives !== undefined ? JSON.stringify(Array.isArray(b.customObjectives) ? b.customObjectives : []) : String(existing.objectives_json || '[]'),
+      b.sectionOrder !== undefined
+        ? JSON.stringify(Array.isArray(b.sectionOrder) ? b.sectionOrder.map(String).filter((k) => validSectionKeys.has(k)) : [])
+        : String(existing.section_order_json || '[]'),
+      b.hiddenSections !== undefined
+        ? JSON.stringify(Array.isArray(b.hiddenSections) ? b.hiddenSections.map(String).filter((k) => validSectionKeys.has(k)) : [])
+        : String(existing.hidden_sections_json || '[]'),
+      b.customSpeaking !== undefined
+        ? JSON.stringify(b.customSpeaking && typeof b.customSpeaking === 'object' ? b.customSpeaking : null)
+        : String(existing.speaking_json || 'null'),
+      b.customQuiz !== undefined
+        ? JSON.stringify(Array.isArray(b.customQuiz) ? b.customQuiz.slice(0, 40) : [])
+        : String(existing.exercises_json || '[]'),
       b.isFreePreview !== undefined ? (b.isFreePreview ? 1 : 0) : existing.is_free_preview,
       b.isPublished !== undefined ? (b.isPublished ? 1 : 0) : existing.is_published,
       new Date().toISOString(),
@@ -2622,10 +2871,11 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       env: cfg.env,
       planId: cfg.planId || null,
       priceBrl: settings.membershipPriceBrl,
-      billingCycle: 'Mensal (a cada 1 mês)',
+      billingCycle: 'Acesso 30 dias (PIX, Boleto, Cartão) ou Mensal Recorrente',
+      acceptedMethods: ['PIX', 'Boleto Bancário', 'Cartão de Crédito', 'Cartão de Débito', 'Saldo Mercado Pago'],
       webhookUrl: cfg.webhookUrl,
       backUrl: cfg.backUrl,
-      recommendedTopics: ['subscription_preapproval', 'subscription_authorized_payment', 'payment'],
+      recommendedTopics: ['payment', 'subscription_preapproval', 'subscription_authorized_payment'],
       accountCheck,
     });
   });
@@ -2693,10 +2943,82 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       return;
     }
 
-    const body = (req.body || {}) as { payerEmail?: string };
+    const body = (req.body || {}) as { payerEmail?: string; paymentMode?: 'checkout_pro' | 'recurring' };
     const testEmail = (body.payerEmail || 'gestorpaid@gmail.com').trim().toLowerCase();
+    const paymentMode: 'checkout_pro' | 'recurring' =
+      body.paymentMode === 'recurring' ? 'recurring' : 'checkout_pro';
+    const unitPrice = Number(settings.membershipPriceBrl.toFixed(2));
+    const isHttpsPublic = cfg.publicBaseUrl.startsWith('https://');
 
     try {
+      if (paymentMode === 'checkout_pro') {
+        const prefPayload: Record<string, unknown> = {
+          items: [
+            {
+              id: 'fluent-immersion-test-30d',
+              title: 'Fluent Immersion - Acesso 30 dias (PIX/Boleto)',
+              quantity: 1,
+              currency_id: 'BRL',
+              unit_price: unitPrice,
+            },
+          ],
+          payer: { email: testEmail },
+          external_reference: `admin-test-${req.authUser!.id}`,
+          statement_descriptor: 'FLUENT IMMERSION',
+          payment_methods: {
+            excluded_payment_methods: [],
+            excluded_payment_types: [],
+            installments: 12,
+          },
+          back_urls: {
+            success: `${cfg.publicBaseUrl}/payment/success`,
+            pending: `${cfg.publicBaseUrl}/payment/pending`,
+            failure: `${cfg.publicBaseUrl}/subscription`,
+          },
+        };
+        if (isHttpsPublic) {
+          prefPayload.auto_return = 'approved';
+          prefPayload.notification_url = cfg.webhookUrl;
+        }
+
+        const mpRes = await fetch('https://api.mercadopago.com/checkout/preferences', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cfg.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(prefPayload),
+        });
+
+        const mpData = (await mpRes.json()) as {
+          id?: string;
+          init_point?: string;
+          sandbox_init_point?: string;
+          message?: string;
+          cause?: { description?: string }[];
+        };
+
+        const checkoutUrl = cfg.env === 'sandbox' ? mpData.sandbox_init_point || mpData.init_point : mpData.init_point;
+        if (!mpRes.ok || !checkoutUrl || !mpData.id) {
+          const detail = mpData.cause?.[0]?.description || mpData.message;
+          res.status(502).json({
+            ok: false,
+            error: detail || 'O Mercado Pago recusou a criação do Checkout Pro (PIX/Boleto/Cartão).',
+          });
+          return;
+        }
+
+        res.json({
+          ok: true,
+          env: cfg.env,
+          paymentMode: 'checkout_pro',
+          preapprovalId: mpData.id,
+          checkoutUrl,
+          priceBrl: settings.membershipPriceBrl,
+        });
+        return;
+      }
+
       const mpRes = await fetch('https://api.mercadopago.com/preapproval', {
         method: 'POST',
         headers: {
@@ -2710,7 +3032,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
           auto_recurring: {
             frequency: 1,
             frequency_type: 'months',
-            transaction_amount: Number(settings.membershipPriceBrl.toFixed(2)),
+            transaction_amount: unitPrice,
             currency_id: 'BRL',
           },
           back_url: cfg.backUrl,
@@ -2741,6 +3063,7 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
       res.json({
         ok: true,
         env: cfg.env,
+        paymentMode: 'recurring',
         preapprovalId: mpData.id,
         checkoutUrl,
         priceBrl: settings.membershipPriceBrl,

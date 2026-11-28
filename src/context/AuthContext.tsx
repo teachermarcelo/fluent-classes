@@ -26,7 +26,7 @@ interface AuthContextValue {
   checkoutBusy: boolean;
   setViewAsStudent: (value: boolean) => void;
   setStudentPreviewSubscribed: (value: boolean) => void;
-  startDirectCheckout: (payerEmailOverride?: string) => Promise<void>;
+  startDirectCheckout: (payerEmailOverride?: string, paymentMode?: 'checkout_pro' | 'recurring') => Promise<void>;
   refreshDashboard: () => Promise<void>;
   refreshCustomLessons: () => Promise<void>;
   loginWithGoogle: (nextOverride?: string | null) => Promise<UserProfile>;
@@ -172,7 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const startDirectCheckout = useCallback(
-    async (payerEmailOverride?: string) => {
+    async (payerEmailOverride?: string, paymentMode: 'checkout_pro' | 'recurring' = 'checkout_pro') => {
       const activeToken = getStoredToken();
       if (!activeToken || !profile) {
         navigate('/register?next=checkout');
@@ -186,6 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           token: activeToken,
           body: {
             payerEmail: (payerEmailOverride || profile.email || '').trim().toLowerCase(),
+            paymentMode,
           },
         });
         if (res.checkoutUrl && /^https?:\/\//i.test(res.checkoutUrl)) {

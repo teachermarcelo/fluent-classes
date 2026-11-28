@@ -157,6 +157,40 @@ export interface QuizQuestion {
   topicTag: string;
 }
 
+export type LessonSectionKey =
+  | 'video'
+  | 'reading'
+  | 'listening'
+  | 'speaking'
+  | 'writing'
+  | 'grammar'
+  | 'vocabulary'
+  | 'exercises';
+
+export const DEFAULT_LESSON_SECTION_ORDER: LessonSectionKey[] = [
+  'video',
+  'reading',
+  'listening',
+  'speaking',
+  'writing',
+  'grammar',
+  'vocabulary',
+  'exercises',
+];
+
+export interface CustomSpeakingPhrase {
+  en: string;
+  pt: string;
+  tipPt?: string;
+}
+
+export interface CustomSpeakingData {
+  phrases?: CustomSpeakingPhrase[];
+  scenarioPt?: string;
+  partnerLineEn?: string;
+  suggestedResponseEn?: string;
+}
+
 export interface LessonMaterialItem {
   label: string;
   url: string;
@@ -183,6 +217,7 @@ export interface LessonSeed {
   grammarFormula: string;
   grammarNotePt: string;
   writingPromptPt: string;
+  writingModelAnswer?: string;
   isFreePreview?: boolean;
   isPublished?: boolean;
   kidsColor?: string;
@@ -194,6 +229,10 @@ export interface LessonSeed {
   htmlContent?: string;
   materials?: LessonMaterialItem[];
   customObjectives?: string[];
+  sectionOrder?: LessonSectionKey[];
+  hiddenSections?: LessonSectionKey[];
+  customSpeaking?: CustomSpeakingData | null;
+  customQuiz?: QuizQuestion[] | null;
   updatedAt?: string;
 }
 
@@ -235,6 +274,8 @@ export interface FullLesson {
   transcription?: string;
   htmlContent?: string;
   materials?: LessonMaterialItem[];
+  sectionOrder?: LessonSectionKey[];
+  hiddenSections?: LessonSectionKey[];
 }
 
 export interface CourseModule {

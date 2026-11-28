@@ -473,16 +473,30 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       exercises: grammarExercises,
     },
     speaking: {
-      phrases: vocabulary.slice(0, 4).map((item, idx) => ({
-        id: `${seed.id}-sp${idx + 1}`,
-        en: item.exampleEn,
-        pt: `Foco em "${item.word}" (${item.translationPt})`,
-        tipPt: `Pronuncie "${item.word}" (${item.ipa}) com clareza e grave sua voz para ouvir e comparar.`,
-      })),
+      phrases:
+        seed.customSpeaking?.phrases && seed.customSpeaking.phrases.length > 0
+          ? seed.customSpeaking.phrases.map((p, idx) => ({
+              id: `${seed.id}-sp${idx + 1}`,
+              en: p.en,
+              pt: p.pt || p.en,
+              tipPt: p.tipPt || 'Ouça o modelo, repita em voz alta e grave sua pronúncia para comparar.',
+            }))
+          : vocabulary.slice(0, 4).map((item, idx) => ({
+              id: `${seed.id}-sp${idx + 1}`,
+              en: item.exampleEn,
+              pt: `Foco em "${item.word}" (${item.translationPt})`,
+              tipPt: `Pronuncie "${item.word}" (${item.ipa}) com clareza e grave sua voz para ouvir e comparar.`,
+            })),
       dialoguePrompt: {
-        scenarioPt: `Simulação de diálogo (${seed.cefr}) sobre "${seed.title}": ouça a fala do parceiro, grave sua resposta em voz alta e reproduza para autoavaliação.`,
-        partnerLineEn: `Tell me — how does "${v0.word}" connect to ${seed.title.toLowerCase()} in your daily life?`,
-        suggestedResponseEn: `${v0.exampleEn} Also, ${v1.exampleEn}`,
+        scenarioPt:
+          seed.customSpeaking?.scenarioPt?.trim() ||
+          `Simulação de diálogo (${seed.cefr}) sobre "${seed.title}": ouça a fala do parceiro, grave sua resposta em voz alta e reproduza para autoavaliação.`,
+        partnerLineEn:
+          seed.customSpeaking?.partnerLineEn?.trim() ||
+          `Tell me — how does "${v0.word}" connect to ${seed.title.toLowerCase()} in your daily life?`,
+        suggestedResponseEn:
+          seed.customSpeaking?.suggestedResponseEn?.trim() ||
+          `${v0.exampleEn} Also, ${v1.exampleEn}`,
       },
     },
     writing: {
@@ -495,7 +509,8 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
         `Empregar pelo menos 3 palavras do Vocabulary Lab (${v0.word}, ${v1.word}, ${v2.word}).`,
         `Manter coerência, pontuação adequada e atingir ao menos ${minWords} palavras.`,
       ],
-      modelAnswerEn: `${v0.exampleEn} ${v1.exampleEn} ${v2.exampleEn} ${v3.exampleEn}`,
+      modelAnswerEn:
+        seed.writingModelAnswer?.trim() || `${v0.exampleEn} ${v1.exampleEn} ${v2.exampleEn} ${v3.exampleEn}`,
     },
     interactive: {
       type: seed.lessonNumber % 2 === 1 ? 'sentence_ordering' : 'matching',
@@ -507,7 +522,17 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       scrambledWords: scrambled,
       pairs: vocabulary.slice(0, 4).map((v) => ({ left: v.word, right: v.translationPt })),
     },
-    quiz,
+    quiz:
+      Array.isArray(seed.customQuiz) && seed.customQuiz.length > 0
+        ? seed.customQuiz.map((q, idx) => ({
+            ...q,
+            id: q.id || `${seed.id}-cq${idx + 1}`,
+            skill: q.skill || 'vocabulary',
+            format: q.format || 'multiple_choice',
+            topicTag: q.topicTag || seed.grammarTopic,
+            explanationPt: q.explanationPt || 'Revise o conteúdo da aula para consolidar esta resposta.',
+          }))
+        : quiz,
     summaryPt: [
       `Vocabulário aprendido: ${vocabulary.map((v) => `${v.word} (${v.translationPt})`).join(', ')}.`,
       `Estrutura gramatical dominada: ${seed.grammarTopic} — ${seed.grammarFormula}.`,
@@ -520,6 +545,8 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
     transcription: seed.transcription || seed.listeningDialogue,
     htmlContent: seed.htmlContent,
     materials: seed.materials,
+    sectionOrder: seed.sectionOrder,
+    hiddenSections: seed.hiddenSections,
   };
 }
 

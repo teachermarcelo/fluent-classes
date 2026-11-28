@@ -150,16 +150,31 @@ export function LessonPlayer({
 
   const recorder = useVoiceRecorder();
 
+  const visibleActivities = useMemo(() => {
+    const hiddenSet = new Set(lesson?.hiddenSections || []);
+    const customOrder = lesson?.sectionOrder?.length ? lesson.sectionOrder : ACTIVITIES.map((a) => a.key);
+    const orderedKeys: ActivityKey[] = [
+      ...customOrder.filter((k): k is ActivityKey => ACTIVITIES.some((a) => a.key === k)),
+      ...ACTIVITIES.map((a) => a.key).filter((k) => !customOrder.includes(k)),
+    ];
+    const filtered = orderedKeys
+      .filter((k) => !hiddenSet.has(k))
+      .map((k) => ACTIVITIES.find((a) => a.key === k)!)
+      .filter(Boolean);
+    return filtered.length > 0 ? filtered : [ACTIVITIES[0]];
+  }, [lesson?.sectionOrder, lesson?.hiddenSections]);
+
   useEffect(() => {
-    const restored: ActivityKey[] = ['video'];
+    const firstKey = visibleActivities[0]?.key || 'video';
+    const restored: ActivityKey[] = [firstKey];
     if (savedProgress?.completedSteps?.length) {
-      for (const act of ACTIVITIES) {
+      for (const act of visibleActivities) {
         if (savedProgress.completedSteps.includes(act.stepNum) && !restored.includes(act.key)) {
           restored.push(act.key);
         }
       }
     }
-    setActiveKey('video');
+    setActiveKey(firstKey);
     setCompletedActivities(restored);
     setReadingAnswers({});
     setListeningAnswers({});
@@ -173,7 +188,7 @@ export function LessonPlayer({
     setAudioPlaying(false);
     stopSpeech();
     return () => stopSpeech();
-  }, [lesson?.id]);
+  }, [lesson?.id, visibleActivities]);
 
   const sanitizedHtml = useMemo(
     () => (lesson?.htmlContent ? sanitizeLessonHtml(lesson.htmlContent) : ''),
@@ -283,8 +298,9 @@ export function LessonPlayer({
     );
   }
 
-  const activeIdx = ACTIVITIES.findIndex((a) => a.key === activeKey);
-  const progressPct = Math.round((completedActivities.length / ACTIVITIES.length) * 100);
+  const activeIdx = Math.max(0, visibleActivities.findIndex((a) => a.key === activeKey));
+  const completedVisibleCount = completedActivities.filter((k) => visibleActivities.some((a) => a.key === k)).length;
+  const progressPct = Math.round((completedVisibleCount / Math.max(1, visibleActivities.length)) * 100);
   const badgeGradient = LEVEL_BADGE_COLORS[lesson.cefr] || LEVEL_BADGE_COLORS.A1;
   const transcriptText = lesson.transcription?.trim() || lesson.listening.scriptEn;
 
@@ -302,6 +318,7 @@ export function LessonPlayer({
       .map((k) => ACTIVITIES.find((a) => a.key === k)?.stepNum || 1)
       .sort((a, b) => a - b);
     const currentStepNum = ACTIVITIES.find((a) => a.key === targetKey)?.stepNum || 1;
+    const doneVisible = nextCompleted.filter((k) => visibleActivities.some((a) => a.key === k)).length;
 
     setSaving(true);
     try {
@@ -312,7 +329,7 @@ export function LessonPlayer({
           completedSteps: markComplete ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] : stepNumbers,
           currentStep: currentStepNum,
           quizScore: quizScorePct ?? null,
-          completed: markComplete || nextCompleted.length >= ACTIVITIES.length,
+          completed: markComplete || doneVisible >= visibleActivities.length,
           durationMinutes: markComplete ? lesson.estimatedMinutes : 3,
         },
       });
@@ -325,10 +342,11 @@ export function LessonPlayer({
   };
 
   const handleNextActivity = () => {
-    if (activeIdx < ACTIVITIES.length - 1) {
-      void persistActivity(ACTIVITIES[activeIdx + 1].key);
+    if (activeIdx < visibleActivities.length - 1) {
+      void persistActivity(visibleActivities[activeIdx + 1].key);
     } else {
-      void persistActivity('exercises', true, quizSubmitted ? quizScorePercent : 100);
+      const lastKey = visibleActivities[visibleActivities.length - 1]?.key || 'exercises';
+      void persistActivity(lastKey, true, quizSubmitted ? quizScorePercent : 100);
       setCompletionBanner('Parabéns! Aula concluída com sucesso e salva no seu progresso (+80 XP).');
     }
   };
@@ -1294,10 +1312,10 @@ export function LessonPlayer({
           </div>
         </div>
 
-        {/* RIGHT COLUMN (4 cols): 8 Vertical Activity Cards + Glowing "Próxima Atividade →" Button (Matching Image 3!) */}
+        {/* RIGHT COLUMN (4 cols): Modular Vertical Activity Cards + Glowing "Próxima Atividade →" Button */}
         <div className="xl:col-span-4 space-y-3">
           <div className="rounded-2xl bg-[#131645] border border-indigo-400/25 p-3.5 space-y-2.5 shadow-xl">
-            {ACTIVITIES.map((act) => {
+            {visibleActivities.map((act) => {
               const Icon = act.icon;
               const isActive = activeKey === act.key;
               const isDone = completedActivities.includes(act.key);
@@ -1345,7 +1363,7 @@ export function LessonPlayer({
             onClick={handleNextActivity}
             className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:brightness-110 text-white font-display font-extrabold text-base shadow-[0_0_35px_-6px_rgba(168,85,247,0.7)] flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
-            <span>{activeIdx < ACTIVITIES.length - 1 ? 'Próxima Atividade' : 'Concluir Aula'}</span>
+            <span>{activeIdx < visibleActivities.length - 1 ? 'Próxima Atividade' : 'Concluir Aula'}</span>
             <ArrowRight className="w-5 h-5" />
           </button>
         </div>

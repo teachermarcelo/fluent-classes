@@ -1,27 +1,44 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Code2,
   Copy,
   CreditCard,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
+  EyeOff,
+  FileCode2,
+  FileText,
+  Gamepad2,
+  GraduationCap,
+  Headphones,
   KeyRound,
+  Languages,
   Layers,
   Link2,
+  Mic,
+  PenTool,
   Play,
+  PlayCircle,
   Plus,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Settings,
   ShieldAlert,
   Sparkles,
   Trash2,
+  Upload,
   Users,
   Video,
   Youtube,
@@ -31,9 +48,26 @@ import { AppLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { getFullLesson } from '../data/curriculum/lessonEngine';
 import { apiRequest } from '../lib/api';
-import type { CEFRLevel, CourseCategory, FullLesson, LessonMaterialItem, LessonSeed } from '../types/lms';
 import {
+  DEFAULT_LESSON_SECTION_ORDER,
+  type CEFRLevel,
+  type CourseCategory,
+  type FullLesson,
+  type LessonSectionKey,
+  type LessonSeed,
+} from '../types/lms';
+import {
+  BULK_PROMPT_TEMPLATES,
+  BULK_SAMPLE_JSON,
+  BULK_SAMPLE_TXT,
+  formatQuizLines,
+  formatSpeakingLines,
+  formatVocabLines,
   parseBulkLessonsInput,
+  parseMaterialsLines,
+  parseQuizLines,
+  parseSpeakingLines,
+  parseVocabLines,
   resolveCourseMeta,
   type BulkCreateMode,
   type BulkLessonDraft,
@@ -42,6 +76,7 @@ import { LessonPlayer } from './LessonPlayer';
 
 type AdminTab = 'overview' | 'students' | 'content' | 'payments' | 'settings';
 type ContentSubTab = 'single' | 'bulk' | 'manage';
+type PromptTemplateKey = keyof typeof BULK_PROMPT_TEMPLATES;
 
 const CATEGORY_LABELS: Record<CourseCategory, string> = {
   main_journey: 'Jornada CEFR (A1–C2)',
@@ -50,29 +85,71 @@ const CATEGORY_LABELS: Record<CourseCategory, string> = {
   kids: 'Kids English',
 };
 
+const CATEGORY_ORDER: CourseCategory[] = ['main_journey', 'business', 'biblical', 'kids'];
+
+const SECTION_BLOCKS_META: Record<
+  LessonSectionKey,
+  { title: string; subtitle: string; icon: React.ComponentType<{ className?: string }>; accent: string }
+> = {
+  video: {
+    title: 'Video Lesson',
+    subtitle: 'YouTube, vídeo MP4, áudio, HTML personalizado, objetivos e materiais',
+    icon: PlayCircle,
+    accent: 'text-violet-300 bg-violet-500/20 border-violet-400/35',
+  },
+  reading: {
+    title: 'Reading',
+    subtitle: 'Leitura e compreensão',
+    icon: BookOpen,
+    accent: 'text-sky-300 bg-sky-500/20 border-sky-400/35',
+  },
+  listening: {
+    title: 'Listening',
+    subtitle: 'Áudio e atividades',
+    icon: Headphones,
+    accent: 'text-cyan-300 bg-cyan-500/20 border-cyan-400/35',
+  },
+  speaking: {
+    title: 'Speaking',
+    subtitle: 'Prática de conversação',
+    icon: Mic,
+    accent: 'text-emerald-300 bg-emerald-500/20 border-emerald-400/35',
+  },
+  writing: {
+    title: 'Writing',
+    subtitle: 'Produção de texto',
+    icon: PenTool,
+    accent: 'text-amber-300 bg-amber-500/20 border-amber-400/35',
+  },
+  grammar: {
+    title: 'Grammar',
+    subtitle: 'Explicação e exercícios',
+    icon: GraduationCap,
+    accent: 'text-fuchsia-300 bg-fuchsia-500/20 border-fuchsia-400/35',
+  },
+  vocabulary: {
+    title: 'Vocabulary',
+    subtitle: 'Vocabulário e expressões',
+    icon: Languages,
+    accent: 'text-indigo-200 bg-indigo-500/25 border-indigo-400/35',
+  },
+  exercises: {
+    title: 'Exercises',
+    subtitle: 'Atividades e Quiz',
+    icon: Gamepad2,
+    accent: 'text-rose-300 bg-rose-500/20 border-rose-400/35',
+  },
+};
+
 const BULK_EXAMPLES: Record<BulkCreateMode, string> = {
-  complete: `[A1 | Jornada]
-Titulo: Daily Routine & Morning Habits
-Tema: Daily Routine
-Youtube: https://www.youtube.com/watch?v=dQw4w9WgXcQ
-Audio: https://example.com/audio/daily-routine.mp3
-Gramatica: Present Simple
-Formula: Subject + base verb (+ s/es)
-Leitura: Every morning I wake up at 6:30, drink coffee, and review my English notes.
-Traducao: Todas as manhãs acordo às 6h30, tomo café e reviso minhas anotações de inglês.
-Transcricao: Host: What time do you wake up? Student: I usually wake up at 6:30 AM.
-HTML: <h3>Dica de Ouro</h3><p>Use <strong>always, usually, sometimes</strong> antes do verbo principal.</p>
----
-[B1 | Business]
-Titulo: Leading International Stand-Up Meetings
-Youtube: https://youtu.be/dQw4w9WgXcQ
-Gramatica: Present Perfect for Status Updates
-HTML: <p>Pratique frases curtas como <em>"We have completed the sprint goals."</em></p>`,
-  topics: `[A1] Greetings and Introductions
-[A1] Numbers, Dates and Telling Time
-[A2] Talking About Your Daily Routine
-[B1 | Business] Writing Clear Executive Emails
-[B2 | Biblical] Reading the Parables in English`,
+  complete: BULK_SAMPLE_TXT,
+  json: BULK_SAMPLE_JSON,
+  topics: `[A1] Greetings and Introductions | Verb To Be
+[A1] Numbers, Dates and Telling Time | Cardinal & Ordinal Numbers
+[A2] Talking About Your Daily Routine | Present Simple
+[B1 | Business] Writing Clear Executive Emails | Formal Connectors
+[B2 | Biblical] Reading the Parables in English | Narrative Past
+[KIDS | Kids] Animals and Colors Adventure | Singular & Plural`,
   youtube: `[A1] Verb To Be Explained | https://www.youtube.com/watch?v=dQw4w9WgXcQ
 [A2] Past Simple Conversation | https://youtu.be/dQw4w9WgXcQ
 [B1 | Business] Job Interview Tips | https://www.youtube.com/watch?v=dQw4w9WgXcQ`,
@@ -101,15 +178,26 @@ interface SingleLessonFormState {
   videoUrl: string;
   audioUrl: string;
   transcription: string;
+  listeningDialogue: string;
   htmlContent: string;
   grammarTopic: string;
   grammarFormula: string;
   grammarNotePt: string;
+  readingHeadline: string;
   readingText: string;
   readingPt: string;
+  speakingPhrasesText: string;
+  speakingScenarioPt: string;
+  speakingPartnerLineEn: string;
+  speakingSuggestedResponseEn: string;
   writingPromptPt: string;
+  writingModelAnswer: string;
+  vocabText: string;
+  exercisesText: string;
   objectivesText: string;
   materialsText: string;
+  sectionOrder: LessonSectionKey[];
+  hiddenSections: LessonSectionKey[];
   isFreePreview: boolean;
   isPublished: boolean;
 }
@@ -126,32 +214,40 @@ const EMPTY_SINGLE_FORM: SingleLessonFormState = {
   videoUrl: '',
   audioUrl: '',
   transcription: '',
+  listeningDialogue: '',
   htmlContent: '',
   grammarTopic: '',
   grammarFormula: '',
   grammarNotePt: '',
+  readingHeadline: '',
   readingText: '',
   readingPt: '',
+  speakingPhrasesText: '',
+  speakingScenarioPt: '',
+  speakingPartnerLineEn: '',
+  speakingSuggestedResponseEn: '',
   writingPromptPt: '',
+  writingModelAnswer: '',
+  vocabText: '',
+  exercisesText: '',
   objectivesText: '',
   materialsText: '',
+  sectionOrder: [...DEFAULT_LESSON_SECTION_ORDER],
+  hiddenSections: [],
   isFreePreview: false,
   isPublished: true,
 };
 
-function parseMaterialsLines(raw: string): LessonMaterialItem[] {
-  return raw
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const parts = line.split('|').map((s) => s.trim());
-      if (parts.length >= 2) {
-        return { label: parts[0], url: parts[1], type: 'link' as const };
-      }
-      return { label: 'Material Complementar', url: parts[0], type: 'link' as const };
-    })
-    .filter((m) => /^https?:\/\//i.test(m.url));
+function downloadTextFile(filename: string, content: string, mime = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 function buildPreviewSeed(form: SingleLessonFormState): LessonSeed {
@@ -160,6 +256,15 @@ function buildPreviewSeed(form: SingleLessonFormState): LessonSeed {
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
+  const parsedVocab = parseVocabLines(form.vocabText);
+  const parsedSpeakingPhrases = parseSpeakingLines(form.speakingPhrasesText);
+  const hasCustomSpeaking =
+    parsedSpeakingPhrases.length > 0 ||
+    form.speakingScenarioPt.trim() ||
+    form.speakingPartnerLineEn.trim() ||
+    form.speakingSuggestedResponseEn.trim();
+  const parsedQuiz = parseQuizLines(form.exercisesText, 'preview-q');
+
   return {
     id: form.id || 'preview-draft',
     courseId: meta.courseId,
@@ -169,14 +274,14 @@ function buildPreviewSeed(form: SingleLessonFormState): LessonSeed {
     moduleNumber: Number(form.moduleNumber || 1),
     lessonNumber: Number(form.lessonNumber || 1),
     title: form.title.trim() || `Lesson ${form.lessonNumber || 1} — ${form.cefr}`,
-    cefr: form.cefr,
+    cefr: meta.resolvedCefr,
     theme: form.theme.trim() || form.title.trim() || `Nível ${form.cefr}`,
     grammarTopic: form.grammarTopic.trim() || 'Prática Comunicativa',
     grammarFormula: form.grammarFormula.trim() || 'Subject + Verb + Complement',
     grammarNotePt:
       form.grammarNotePt.trim() ||
       'Observe os exemplos em contexto e pratique em voz alta com o player da aula.',
-    readingHeadline: form.title.trim() || 'Reading Passage',
+    readingHeadline: form.readingHeadline.trim() || form.title.trim() || 'Reading Passage',
     readingText:
       form.readingText.trim() ||
       form.transcription.trim() ||
@@ -185,20 +290,36 @@ function buildPreviewSeed(form: SingleLessonFormState): LessonSeed {
       form.readingPt.trim() ||
       'Leia o conteúdo da aula e ouça atentamente para praticar sua compreensão.',
     listeningDialogue:
+      form.listeningDialogue.trim() ||
       form.transcription.trim() ||
       'Teacher: Welcome to today’s lesson! Student: Thank you, I am ready to practice.',
     writingPromptPt:
       form.writingPromptPt.trim() ||
       'Escreva 3 a 5 frases em inglês aplicando o tema desta aula.',
-    focusVocab: [
-      ['fluency', 'fluência', '/ˈfluː.ən.si/', 'noun', 'Daily practice builds natural fluency.'],
-      ['context', 'contexto', '/ˈkɒn.tekst/', 'noun', 'Always learn expressions in context.'],
-      ['clarity', 'clareza', '/ˈklær.ə.ti/', 'noun', 'Speak with clarity and confidence.'],
-    ],
+    writingModelAnswer: form.writingModelAnswer.trim() || undefined,
+    focusVocab:
+      parsedVocab.length > 0
+        ? parsedVocab
+        : [
+            ['fluency', 'fluência', '/ˈfluː.ən.si/', 'noun', 'Daily practice builds natural fluency.'],
+            ['context', 'contexto', '/ˈkɒn.tekst/', 'noun', 'Always learn expressions in context.'],
+            ['clarity', 'clareza', '/ˈklær.ə.ti/', 'noun', 'Speak with clarity and confidence.'],
+          ],
+    customSpeaking: hasCustomSpeaking
+      ? {
+          phrases: parsedSpeakingPhrases,
+          scenarioPt: form.speakingScenarioPt.trim() || undefined,
+          partnerLineEn: form.speakingPartnerLineEn.trim() || undefined,
+          suggestedResponseEn: form.speakingSuggestedResponseEn.trim() || undefined,
+        }
+      : null,
+    customQuiz: parsedQuiz.length > 0 ? parsedQuiz : null,
+    sectionOrder: form.sectionOrder,
+    hiddenSections: form.hiddenSections,
     videoUrl: form.videoUrl.trim(),
     youtubeUrl: form.youtubeUrl.trim(),
     audioUrl: form.audioUrl.trim(),
-    transcription: form.transcription.trim(),
+    transcription: (form.transcription.trim() || form.listeningDialogue.trim()),
     htmlContent: form.htmlContent.trim(),
     materials: parseMaterialsLines(form.materialsText),
     customObjectives,
@@ -216,8 +337,11 @@ export function AdminCommandCenter() {
   const [students, setStudents] = useState<any[]>([]);
   const [studentQuery, setStudentQuery] = useState('');
   const [customLessons, setCustomLessons] = useState<LessonSeed[]>([]);
-  const [manageFilterCat, setManageFilterCat] = useState<string>('all');
+  const [manageFilterCat, setManageFilterCat] = useState<'all' | CourseCategory>('all');
   const [manageFilterCefr, setManageFilterCefr] = useState<string>('all');
+  const [manageFilterStatus, setManageFilterStatus] = useState<'all' | 'published' | 'hidden'>('all');
+  const [manageQuery, setManageQuery] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [payments, setPayments] = useState<{ subscriptions: any[]; transactions: any[] }>({
     subscriptions: [],
@@ -226,10 +350,12 @@ export function AdminCommandCenter() {
   const [mpAdminStatus, setMpAdminStatus] = useState<any>(null);
   const [mpBusy, setMpBusy] = useState(false);
   const [mpTestEmail, setMpTestEmail] = useState('gestorpaid@gmail.com');
+  const [mpTestMode, setMpTestMode] = useState<'checkout_pro' | 'recurring'>('checkout_pro');
   const [mpTestResult, setMpTestResult] = useState<{
     ok: boolean;
     checkoutUrl?: string;
     preapprovalId?: string;
+    paymentMode?: string;
     env?: string;
     error?: string;
   } | null>(null);
@@ -247,11 +373,21 @@ export function AdminCommandCenter() {
   const [pwdBusy, setPwdBusy] = useState(false);
   const [pwdFeedback, setPwdFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Single Creator Form
+  // Single Creator Form + Modular Block Accordion state
   const [singleForm, setSingleForm] = useState<SingleLessonFormState>(EMPTY_SINGLE_FORM);
+  const [expandedBlocks, setExpandedBlocks] = useState<Record<LessonSectionKey, boolean>>({
+    video: true,
+    reading: true,
+    listening: false,
+    speaking: false,
+    writing: false,
+    grammar: false,
+    vocabulary: false,
+    exercises: false,
+  });
   const [savingSingle, setSavingSingle] = useState(false);
 
-  // Bulk Creator State
+  // Bulk Creator State + Prompt Template + File Upload
   const [bulkMode, setBulkMode] = useState<BulkCreateMode>('complete');
   const [bulkCategory, setBulkCategory] = useState<CourseCategory>('main_journey');
   const [bulkCefr, setBulkCefr] = useState<CEFRLevel>('A1');
@@ -261,6 +397,10 @@ export function AdminCommandCenter() {
   const [bulkFreePreview, setBulkFreePreview] = useState<boolean>(false);
   const [bulkRawText, setBulkRawText] = useState<string>('');
   const [savingBulk, setSavingBulk] = useState<boolean>(false);
+  const [promptTab, setPromptTab] = useState<PromptTemplateKey>('blocks');
+  const [showPromptHelper, setShowPromptHelper] = useState<boolean>(true);
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const bulkFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Live Preview Modal
   const [previewFullLesson, setPreviewFullLesson] = useState<FullLesson | null>(null);
@@ -314,14 +454,50 @@ export function AdminCommandCenter() {
     });
   }, [bulkMode, bulkRawText, bulkCategory, bulkCefr, bulkModule, bulkStartNumber, bulkPublished, bulkFreePreview]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<'all' | CourseCategory, number> = {
+      all: customLessons.length,
+      main_journey: 0,
+      business: 0,
+      biblical: 0,
+      kids: 0,
+    };
+    for (const cl of customLessons) {
+      const cat = (cl.category as CourseCategory) || 'main_journey';
+      if (counts[cat] !== undefined) counts[cat] += 1;
+    }
+    return counts;
+  }, [customLessons]);
+
   const filteredManagedLessons = useMemo(() => {
+    const q = manageQuery.trim().toLowerCase();
     return customLessons.filter((cl) => {
-      const cat = cl.category || 'main_journey';
+      const cat = (cl.category as CourseCategory) || 'main_journey';
       if (manageFilterCat !== 'all' && cat !== manageFilterCat) return false;
       if (manageFilterCefr !== 'all' && cl.cefr !== manageFilterCefr) return false;
+      if (manageFilterStatus === 'published' && cl.isPublished === false) return false;
+      if (manageFilterStatus === 'hidden' && cl.isPublished !== false) return false;
+      if (
+        q &&
+        !`${cl.title || ''} ${cl.theme || ''} ${cl.grammarTopic || ''}`.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [customLessons, manageFilterCat, manageFilterCefr]);
+  }, [customLessons, manageFilterCat, manageFilterCefr, manageFilterStatus, manageQuery]);
+
+  const groupedManagedLessons = useMemo(() => {
+    const catsToShow: CourseCategory[] =
+      manageFilterCat === 'all' ? CATEGORY_ORDER : [manageFilterCat];
+    return catsToShow
+      .map((cat) => ({
+        category: cat,
+        label: CATEGORY_LABELS[cat],
+        items: filteredManagedLessons.filter((cl) => ((cl.category as CourseCategory) || 'main_journey') === cat),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [filteredManagedLessons, manageFilterCat]);
 
   if (profile?.role !== 'admin') {
     return (
@@ -357,17 +533,116 @@ export function AdminCommandCenter() {
     await loadAll();
   };
 
+  // Modular Block Controls (Move Up, Move Down, Hide/Show, Clear/Delete Block)
+  const moveSectionBlock = (key: LessonSectionKey, direction: -1 | 1) => {
+    setSingleForm((prev) => {
+      const order = [...prev.sectionOrder];
+      const idx = order.indexOf(key);
+      const targetIdx = idx + direction;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= order.length) return prev;
+      [order[idx], order[targetIdx]] = [order[targetIdx], order[idx]];
+      return { ...prev, sectionOrder: order };
+    });
+  };
+
+  const toggleHideSectionBlock = (key: LessonSectionKey) => {
+    setSingleForm((prev) => {
+      const isHidden = prev.hiddenSections.includes(key);
+      const nextHidden = isHidden
+        ? prev.hiddenSections.filter((k) => k !== key)
+        : [...prev.hiddenSections, key];
+      return { ...prev, hiddenSections: nextHidden };
+    });
+  };
+
+  const clearAndHideSectionBlock = (key: LessonSectionKey) => {
+    setSingleForm((prev) => {
+      const next: SingleLessonFormState = { ...prev };
+      if (key === 'video') {
+        next.youtubeUrl = '';
+        next.videoUrl = '';
+        next.htmlContent = '';
+        next.objectivesText = '';
+        next.materialsText = '';
+      } else if (key === 'reading') {
+        next.readingHeadline = '';
+        next.readingText = '';
+        next.readingPt = '';
+      } else if (key === 'listening') {
+        next.audioUrl = '';
+        next.listeningDialogue = '';
+        next.transcription = '';
+      } else if (key === 'speaking') {
+        next.speakingPhrasesText = '';
+        next.speakingScenarioPt = '';
+        next.speakingPartnerLineEn = '';
+        next.speakingSuggestedResponseEn = '';
+      } else if (key === 'writing') {
+        next.writingPromptPt = '';
+        next.writingModelAnswer = '';
+      } else if (key === 'grammar') {
+        next.grammarTopic = '';
+        next.grammarFormula = '';
+        next.grammarNotePt = '';
+      } else if (key === 'vocabulary') {
+        next.vocabText = '';
+      } else if (key === 'exercises') {
+        next.exercisesText = '';
+      }
+      if (!next.hiddenSections.includes(key)) {
+        next.hiddenSections = [...next.hiddenSections, key];
+      }
+      return next;
+    });
+    setFeedback(`Conteúdo do bloco "${SECTION_BLOCKS_META[key].title}" limpo e ocultado (você pode reativá-lo a qualquer momento).`);
+  };
+
+  const handleBulkFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setFeedback('Arquivo muito grande. Envie arquivos de texto, JSON ou HTML com até 4 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result || '');
+      const nameLow = file.name.toLowerCase();
+      setUploadedFileName(file.name);
+      if (nameLow.endsWith('.json')) {
+        setBulkMode('json');
+      } else if (nameLow.endsWith('.html') || nameLow.endsWith('.htm')) {
+        setBulkMode('html');
+      } else {
+        setBulkMode('complete');
+      }
+      setBulkRawText(content);
+      setFeedback(`Arquivo "${file.name}" carregado! Revise a prévia abaixo e clique em Registrar.`);
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
   const handleSaveSingleLesson = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSingle(true);
     setFeedback(null);
     try {
       const meta = resolveCourseMeta(singleForm.category, singleForm.cefr);
+      const parsedVocab = parseVocabLines(singleForm.vocabText);
+      const parsedSpeakingPhrases = parseSpeakingLines(singleForm.speakingPhrasesText);
+      const hasCustomSpeaking =
+        parsedSpeakingPhrases.length > 0 ||
+        singleForm.speakingScenarioPt.trim() ||
+        singleForm.speakingPartnerLineEn.trim() ||
+        singleForm.speakingSuggestedResponseEn.trim();
+      const parsedQuiz = parseQuizLines(singleForm.exercisesText, 'custom-q');
+
       const payload = {
         courseId: meta.courseId,
         category: singleForm.category,
         levelId: meta.levelId,
-        cefr: singleForm.cefr,
+        cefr: meta.resolvedCefr,
         moduleNumber: Number(singleForm.moduleNumber || 1),
         lessonNumber: Number(singleForm.lessonNumber || 61),
         title: singleForm.title.trim(),
@@ -375,14 +650,29 @@ export function AdminCommandCenter() {
         youtubeUrl: singleForm.youtubeUrl.trim(),
         videoUrl: singleForm.videoUrl.trim(),
         audioUrl: singleForm.audioUrl.trim(),
-        transcription: singleForm.transcription.trim(),
+        transcription: (singleForm.transcription.trim() || singleForm.listeningDialogue.trim()),
+        listeningDialogue: (singleForm.listeningDialogue.trim() || singleForm.transcription.trim()),
         htmlContent: singleForm.htmlContent.trim(),
         grammarTopic: singleForm.grammarTopic.trim(),
         grammarFormula: singleForm.grammarFormula.trim(),
         grammarNotePt: singleForm.grammarNotePt.trim(),
+        readingHeadline: singleForm.readingHeadline.trim() || singleForm.title.trim(),
         readingText: singleForm.readingText.trim(),
         readingPt: singleForm.readingPt.trim(),
         writingPromptPt: singleForm.writingPromptPt.trim(),
+        writingModelAnswer: singleForm.writingModelAnswer.trim(),
+        focusVocab: parsedVocab.length > 0 ? parsedVocab : undefined,
+        customSpeaking: hasCustomSpeaking
+          ? {
+              phrases: parsedSpeakingPhrases,
+              scenarioPt: singleForm.speakingScenarioPt.trim() || undefined,
+              partnerLineEn: singleForm.speakingPartnerLineEn.trim() || undefined,
+              suggestedResponseEn: singleForm.speakingSuggestedResponseEn.trim() || undefined,
+            }
+          : null,
+        customQuiz: parsedQuiz,
+        sectionOrder: singleForm.sectionOrder,
+        hiddenSections: singleForm.hiddenSections,
         customObjectives: singleForm.objectivesText
           .split(/\r?\n/)
           .map((s) => s.trim())
@@ -404,7 +694,7 @@ export function AdminCommandCenter() {
           body: payload,
         });
         setFeedback(
-          `Nova aula registrada em ${CATEGORY_LABELS[singleForm.category]} (${singleForm.cefr}) com sucesso!`
+          `Nova aula registrada em ${CATEGORY_LABELS[singleForm.category]} (${meta.resolvedCefr}) com sucesso!`
         );
       }
       setSingleForm(EMPTY_SINGLE_FORM);
@@ -418,7 +708,7 @@ export function AdminCommandCenter() {
 
   const handleBulkRegister = async () => {
     if (parsedBulkItems.length === 0) {
-      setFeedback('Cole pelo menos 1 item acima para criar aulas em massa.');
+      setFeedback('Cole pelo menos 1 item ou importe um arquivo acima para criar aulas em massa.');
       return;
     }
     setSavingBulk(true);
@@ -429,6 +719,7 @@ export function AdminCommandCenter() {
         body: { lessons: parsedBulkItems },
       });
       setBulkRawText('');
+      setUploadedFileName(null);
       setFeedback(
         `Registro garantido! ${res.count} aula(s) criadas em massa e direcionadas automaticamente aos níveis e categorias selecionados.`
       );
@@ -442,6 +733,14 @@ export function AdminCommandCenter() {
   };
 
   const handleOpenEditLesson = (cl: LessonSeed) => {
+    const restoredOrder =
+      Array.isArray(cl.sectionOrder) && cl.sectionOrder.length > 0
+        ? [
+            ...cl.sectionOrder.filter((k) => DEFAULT_LESSON_SECTION_ORDER.includes(k)),
+            ...DEFAULT_LESSON_SECTION_ORDER.filter((k) => !cl.sectionOrder!.includes(k)),
+          ]
+        : [...DEFAULT_LESSON_SECTION_ORDER];
+
     setSingleForm({
       id: cl.id,
       category: (cl.category as CourseCategory) || 'main_journey',
@@ -454,17 +753,38 @@ export function AdminCommandCenter() {
       videoUrl: cl.videoUrl || '',
       audioUrl: cl.audioUrl || '',
       transcription: cl.transcription || '',
+      listeningDialogue: cl.listeningDialogue || cl.transcription || '',
       htmlContent: cl.htmlContent || '',
       grammarTopic: cl.grammarTopic || '',
       grammarFormula: cl.grammarFormula || '',
       grammarNotePt: cl.grammarNotePt || '',
+      readingHeadline: cl.readingHeadline || cl.title || '',
       readingText: cl.readingText || '',
       readingPt: cl.readingPt || '',
+      speakingPhrasesText: formatSpeakingLines(cl.customSpeaking?.phrases),
+      speakingScenarioPt: cl.customSpeaking?.scenarioPt || '',
+      speakingPartnerLineEn: cl.customSpeaking?.partnerLineEn || '',
+      speakingSuggestedResponseEn: cl.customSpeaking?.suggestedResponseEn || '',
       writingPromptPt: cl.writingPromptPt || '',
+      writingModelAnswer: cl.writingModelAnswer || '',
+      vocabText: formatVocabLines(cl.focusVocab),
+      exercisesText: formatQuizLines(cl.customQuiz),
       objectivesText: (cl.customObjectives || []).join('\n'),
       materialsText: (cl.materials || []).map((m) => `${m.label} | ${m.url}`).join('\n'),
+      sectionOrder: restoredOrder,
+      hiddenSections: Array.isArray(cl.hiddenSections) ? cl.hiddenSections : [],
       isFreePreview: Boolean(cl.isFreePreview),
       isPublished: cl.isPublished !== false,
+    });
+    setExpandedBlocks({
+      video: true,
+      reading: true,
+      listening: true,
+      speaking: true,
+      writing: true,
+      grammar: true,
+      vocabulary: true,
+      exercises: true,
     });
     setContentSubTab('single');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -476,16 +796,19 @@ export function AdminCommandCenter() {
   };
 
   const handleToggleLessonPublish = async (lesson: LessonSeed) => {
+    const nextState = !lesson.isPublished;
     await apiRequest(`/api/admin/custom-lessons/${lesson.id}`, {
       method: 'PUT',
-      body: { isPublished: !lesson.isPublished },
+      body: { isPublished: nextState },
     });
+    setFeedback(`Aula "${lesson.title}" agora está ${nextState ? 'PUBLICADA' : 'OCULTA'}.`);
     await Promise.all([loadAll(), refreshCustomLessons()]);
   };
 
   const handleDeleteLesson = async (id: string) => {
     await apiRequest(`/api/admin/custom-lessons/${id}`, { method: 'DELETE' });
-    setFeedback('Aula removida do catálogo.');
+    setConfirmDeleteId(null);
+    setFeedback('Aula excluída permanentemente do catálogo.');
     await Promise.all([loadAll(), refreshCustomLessons()]);
   };
 
@@ -562,10 +885,11 @@ export function AdminCommandCenter() {
         ok: boolean;
         checkoutUrl: string;
         preapprovalId: string;
+        paymentMode?: string;
         env: string;
       }>('/api/admin/mercadopago/test-checkout', {
         method: 'POST',
-        body: { payerEmail: mpTestEmail.trim() },
+        body: { payerEmail: mpTestEmail.trim(), paymentMode: mpTestMode },
       });
       setMpTestResult(res);
     } catch (err) {
@@ -714,20 +1038,22 @@ export function AdminCommandCenter() {
               </button>
             </div>
 
-            {/* SUB-TAB 1: SINGLE LESSON CREATOR (ALL OPTIONAL + LIVE PREVIEW) */}
+            {/* SUB-TAB 1: SINGLE LESSON CREATOR — 8 MODULAR REORDERABLE/HIDEABLE BLOCKS */}
             {contentSubTab === 'single' && (
               <form
                 onSubmit={handleSaveSingleLesson}
-                className="rounded-3xl bg-[#131645] border border-indigo-400/25 p-6 space-y-5 shadow-xl"
+                className="rounded-3xl bg-[#131645] border border-indigo-400/25 p-6 space-y-6 shadow-xl"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display font-bold text-lg text-white">
-                      {singleForm.id ? 'Editar Aula Existente' : 'Criar Nova Aula — Todos os Campos São Opcionais'}
+                      {singleForm.id
+                        ? 'Editar Aula Existente (Blocos Modulares)'
+                        : 'Criar Nova Aula — Blocos Separados, Reordenáveis e Tudo Opcional'}
                     </h2>
                     <p className="text-xs text-indigo-300 mt-0.5">
-                      Preencha apenas o que desejar: YouTube, vídeo direto, áudio MP3, transcrição, texto, HTML
-                      personalizado ou materiais extras.
+                      Edite cada bloco individualmente (Reading, Listening, Speaking, Writing, Grammar, Vocabulary,
+                      Exercises e Video). Mova a ordem ↑ ↓, oculte ou limpe os blocos que não quiser exibir para o aluno.
                     </p>
                   </div>
 
@@ -827,133 +1153,516 @@ export function AdminCommandCenter() {
                   </div>
                 </div>
 
-                {/* Media Links: YouTube, Direct Video, Audio MP3 */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {/* Modular Blocks Toolbar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-400/20">
                   <div>
-                    <label className="block text-xs font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
-                      <Youtube className="w-3.5 h-3.5 text-rose-400" />
-                      Link do YouTube (opcional)
-                    </label>
-                    <input
-                      type="url"
-                      value={singleForm.youtubeUrl}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, youtubeUrl: e.target.value }))}
-                      placeholder="https://www.youtube.com/watch?v=..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    />
+                    <h3 className="font-display font-bold text-sm text-white">
+                      Blocos Separados da Aula ({singleForm.sectionOrder.length - singleForm.hiddenSections.length}/
+                      {singleForm.sectionOrder.length} visíveis para o aluno)
+                    </h3>
+                    <p className="text-[11px] text-indigo-300">
+                      Use as setas ↑ ↓ para mover qualquer bloco de posição, ou clique em Ocultar / Excluir conteúdo.
+                    </p>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
-                      <Video className="w-3.5 h-3.5 text-sky-400" />
-                      Link de Vídeo MP4/WebM (opcional)
-                    </label>
-                    <input
-                      type="url"
-                      value={singleForm.videoUrl}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, videoUrl: e.target.value }))}
-                      placeholder="https://.../aula.mp4"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
-                      <Link2 className="w-3.5 h-3.5 text-violet-300" />
-                      Link de Áudio MP3 (opcional)
-                    </label>
-                    <input
-                      type="url"
-                      value={singleForm.audioUrl}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, audioUrl: e.target.value }))}
-                      placeholder="https://.../audio.mp3"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    />
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedBlocks({
+                          video: true,
+                          reading: true,
+                          listening: true,
+                          speaking: true,
+                          writing: true,
+                          grammar: true,
+                          vocabulary: true,
+                          exercises: true,
+                        })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0D1036] hover:bg-[#1B2060] border border-indigo-400/25 text-indigo-200 font-semibold cursor-pointer"
+                    >
+                      Expandir Todos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedBlocks({
+                          video: false,
+                          reading: false,
+                          listening: false,
+                          speaking: false,
+                          writing: false,
+                          grammar: false,
+                          vocabulary: false,
+                          exercises: false,
+                        })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0D1036] hover:bg-[#1B2060] border border-indigo-400/25 text-indigo-200 font-semibold cursor-pointer"
+                    >
+                      Recolher Todos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSingleForm((p) => ({
+                          ...p,
+                          sectionOrder: [...DEFAULT_LESSON_SECTION_ORDER],
+                          hiddenSections: [],
+                        }))
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Restaurar Ordem & Visibilidade
+                    </button>
                   </div>
                 </div>
 
-                {/* Transcription & Custom HTML */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-indigo-200 mb-1">
-                      Transcrição / Diálogo da Aula (opcional)
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={singleForm.transcription}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, transcription: e.target.value }))}
-                      placeholder="Cole aqui a transcrição completa do vídeo ou áudio..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
-                      <Code2 className="w-3.5 h-3.5 text-amber-300" />
-                      HTML Personalizado da Aula (opcional — sanitizado com segurança)
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={singleForm.htmlContent}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, htmlContent: e.target.value }))}
-                      placeholder="<h3>Resumo Visual</h3><p>Você pode inserir tabelas, listas, destaques e links em HTML...</p>"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 font-mono text-xs text-cyan-200"
-                    />
-                  </div>
-                </div>
+                {/* 8 SEPARATE, MOVABLE, HIDEABLE, EDITABLE BLOCKS */}
+                <div className="space-y-3">
+                  {singleForm.sectionOrder.map((blockKey, index) => {
+                    const meta = SECTION_BLOCKS_META[blockKey];
+                    const Icon = meta.icon;
+                    const isHidden = singleForm.hiddenSections.includes(blockKey);
+                    const isExpanded = expandedBlocks[blockKey];
 
-                {/* Reading, Grammar & Materials */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        value={singleForm.grammarTopic}
-                        onChange={(e) => setSingleForm((p) => ({ ...p, grammarTopic: e.target.value }))}
-                        placeholder="Tópico gramatical (opcional)"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                      />
-                      <input
-                        type="text"
-                        value={singleForm.grammarFormula}
-                        onChange={(e) => setSingleForm((p) => ({ ...p, grammarFormula: e.target.value }))}
-                        placeholder="Fórmula (opcional)"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                      />
-                    </div>
-                    <textarea
-                      rows={3}
-                      value={singleForm.readingText}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, readingText: e.target.value }))}
-                      placeholder="Texto de Reading em inglês (opcional)..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    />
-                    <textarea
-                      rows={2}
-                      value={singleForm.readingPt}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, readingPt: e.target.value }))}
-                      placeholder="Tradução do Reading em português (opcional)..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    />
-                  </div>
+                    return (
+                      <div
+                        key={blockKey}
+                        className={`rounded-2xl border transition-all ${
+                          isHidden
+                            ? 'bg-[#0B0E2E]/65 border-slate-700/60 opacity-70'
+                            : 'bg-[#0D1036] border-indigo-400/30 shadow-md'
+                        }`}
+                      >
+                        {/* Block Header with Move ↑ ↓, Hide/Show, Clear/Delete, Expand/Collapse */}
+                        <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedBlocks((prev) => ({ ...prev, [blockKey]: !prev[blockKey] }))
+                            }
+                            className="flex items-center gap-3 text-left min-w-0 flex-1 cursor-pointer"
+                          >
+                            <span className="font-mono text-[11px] font-bold text-indigo-300 w-6">#{index + 1}</span>
+                            <span
+                              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${meta.accent}`}
+                            >
+                              <Icon className="w-4 h-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-display font-bold text-sm text-white">{meta.title}</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    isHidden
+                                      ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
+                                      : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                                  }`}
+                                >
+                                  {isHidden ? 'Oculto' : 'Visível'}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-indigo-300/85 truncate">{meta.subtitle}</div>
+                            </div>
+                          </button>
 
-                  <div className="space-y-3">
-                    <textarea
-                      rows={3}
-                      value={singleForm.objectivesText}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, objectivesText: e.target.value }))}
-                      placeholder="Objetivos da aula (1 por linha, opcional)..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    />
-                    <textarea
-                      rows={3}
-                      value={singleForm.materialsText}
-                      onChange={(e) => setSingleForm((p) => ({ ...p, materialsText: e.target.value }))}
-                      placeholder="Materiais extras (1 por linha: Nome do Arquivo | https://link..., opcional)"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    />
-                  </div>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={index === 0}
+                              onClick={() => moveSectionBlock(blockKey, -1)}
+                              title="Mover bloco para cima"
+                              className="p-1.5 rounded-lg bg-[#181D56] hover:bg-violet-600 disabled:opacity-35 text-indigo-100 cursor-pointer"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={index === singleForm.sectionOrder.length - 1}
+                              onClick={() => moveSectionBlock(blockKey, 1)}
+                              title="Mover bloco para baixo"
+                              className="p-1.5 rounded-lg bg-[#181D56] hover:bg-violet-600 disabled:opacity-35 text-indigo-100 cursor-pointer"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleHideSectionBlock(blockKey)}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                                isHidden
+                                  ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200'
+                                  : 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-200'
+                              }`}
+                            >
+                              {isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                              <span>{isHidden ? 'Mostrar' : 'Ocultar'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => clearAndHideSectionBlock(blockKey)}
+                              title="Limpar conteúdo e ocultar bloco"
+                              className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">Limpar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedBlocks((prev) => ({ ...prev, [blockKey]: !prev[blockKey] }))
+                              }
+                              className="p-1.5 rounded-lg bg-[#181D56] hover:bg-[#242B78] text-indigo-200 cursor-pointer"
+                              title={isExpanded ? 'Recolher' : 'Expandir'}
+                            >
+                              {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Block Body */}
+                        {isExpanded && (
+                          <div className="px-4 pb-4 pt-2 border-t border-indigo-400/15 space-y-3">
+                            {blockKey === 'video' && (
+                              <>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
+                                      <Youtube className="w-3.5 h-3.5 text-rose-400" />
+                                      Link do YouTube (opcional)
+                                    </label>
+                                    <input
+                                      type="url"
+                                      value={singleForm.youtubeUrl}
+                                      onChange={(e) => setSingleForm((p) => ({ ...p, youtubeUrl: e.target.value }))}
+                                      placeholder="https://www.youtube.com/watch?v=..."
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
+                                      <Video className="w-3.5 h-3.5 text-sky-400" />
+                                      Link de Vídeo MP4/WebM (opcional)
+                                    </label>
+                                    <input
+                                      type="url"
+                                      value={singleForm.videoUrl}
+                                      onChange={(e) => setSingleForm((p) => ({ ...p, videoUrl: e.target.value }))}
+                                      placeholder="https://.../aula.mp4"
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
+                                      <Link2 className="w-3.5 h-3.5 text-violet-300" />
+                                      Link de Áudio MP3 (opcional)
+                                    </label>
+                                    <input
+                                      type="url"
+                                      value={singleForm.audioUrl}
+                                      onChange={(e) => setSingleForm((p) => ({ ...p, audioUrl: e.target.value }))}
+                                      placeholder="https://.../audio.mp3"
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1 flex items-center gap-1.5">
+                                      <Code2 className="w-3.5 h-3.5 text-amber-300" />
+                                      HTML Personalizado da Aula (sanitizado com segurança)
+                                    </label>
+                                    <textarea
+                                      rows={4}
+                                      value={singleForm.htmlContent}
+                                      onChange={(e) => setSingleForm((p) => ({ ...p, htmlContent: e.target.value }))}
+                                      placeholder="<h3>Resumo Visual</h3><p>Tabelas, listas, destaques e links em HTML...</p>"
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 font-mono text-xs text-cyan-200"
+                                    />
+                                  </div>
+                                  <div className="space-y-2.5">
+                                    <div>
+                                      <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                        Objetivos da Aula (1 por linha)
+                                      </label>
+                                      <textarea
+                                        rows={2}
+                                        value={singleForm.objectivesText}
+                                        onChange={(e) => setSingleForm((p) => ({ ...p, objectivesText: e.target.value }))}
+                                        placeholder="Dominar o vocabulário essencial&#10;Praticar conversação natural"
+                                        className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                        Materiais Extras (Nome | https://link)
+                                      </label>
+                                      <textarea
+                                        rows={2}
+                                        value={singleForm.materialsText}
+                                        onChange={(e) => setSingleForm((p) => ({ ...p, materialsText: e.target.value }))}
+                                        placeholder="Apostila PDF | https://exemplo.com/guia.pdf"
+                                        className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              </>
+                            )}
+
+                            {blockKey === 'reading' && (
+                              <div className="space-y-3">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                    Título do Texto de Leitura (opcional)
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={singleForm.readingHeadline}
+                                    onChange={(e) => setSingleForm((p) => ({ ...p, readingHeadline: e.target.value }))}
+                                    placeholder="Ex: A Morning in London"
+                                    className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                  />
+                                </div>
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                      Texto em Inglês (Reading Passage)
+                                    </label>
+                                    <textarea
+                                      rows={4}
+                                      value={singleForm.readingText}
+                                      onChange={(e) => setSingleForm((p) => ({ ...p, readingText: e.target.value }))}
+                                      placeholder="Cole ou escreva o texto em inglês para leitura e compreensão..."
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                      Tradução em Português (opcional)
+                                    </label>
+                                    <textarea
+                                      rows={4}
+                                      value={singleForm.readingPt}
+                                      onChange={(e) => setSingleForm((p) => ({ ...p, readingPt: e.target.value }))}
+                                      placeholder="Tradução correspondente para consulta do aluno..."
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {blockKey === 'listening' && (
+                              <div className="space-y-3">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                    Link do Áudio MP3 / Podcast (opcional — se vazio, o player usa narração nativa EN-US)
+                                  </label>
+                                  <input
+                                    type="url"
+                                    value={singleForm.audioUrl}
+                                    onChange={(e) => setSingleForm((p) => ({ ...p, audioUrl: e.target.value }))}
+                                    placeholder="https://.../listening-dialog.mp3"
+                                    className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                    Diálogo / Transcrição do Listening (em inglês)
+                                  </label>
+                                  <textarea
+                                    rows={4}
+                                    value={singleForm.listeningDialogue || singleForm.transcription}
+                                    onChange={(e) =>
+                                      setSingleForm((p) => ({
+                                        ...p,
+                                        listeningDialogue: e.target.value,
+                                        transcription: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Host: Good morning! How are you today?&#10;Guest: I am great, thank you!"
+                                    className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {blockKey === 'speaking' && (
+                              <div className="space-y-3">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                    Frases para Prática de Conversação (1 por linha: Frase em Inglês | Tradução PT | Dica de Pronúncia)
+                                  </label>
+                                  <textarea
+                                    rows={4}
+                                    value={singleForm.speakingPhrasesText}
+                                    onChange={(e) =>
+                                      setSingleForm((p) => ({ ...p, speakingPhrasesText: e.target.value }))
+                                    }
+                                    placeholder="I would like a coffee, please. | Eu gostaria de um café, por favor. | Pronuncie 'would' sem o L.&#10;Can I pay by card? | Posso pagar com cartão? | Suba a entonação no final."
+                                    className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 font-mono text-xs text-emerald-100"
+                                  />
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                      Cenário do Diálogo (PT)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={singleForm.speakingScenarioPt}
+                                      onChange={(e) =>
+                                        setSingleForm((p) => ({ ...p, speakingScenarioPt: e.target.value }))
+                                      }
+                                      placeholder="Você está em uma cafeteria em Londres..."
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                      Fala do Parceiro (EN)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={singleForm.speakingPartnerLineEn}
+                                      onChange={(e) =>
+                                        setSingleForm((p) => ({ ...p, speakingPartnerLineEn: e.target.value }))
+                                      }
+                                      placeholder="Hi! What can I get for you today?"
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                      Resposta Sugerida (EN)
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={singleForm.speakingSuggestedResponseEn}
+                                      onChange={(e) =>
+                                        setSingleForm((p) => ({ ...p, speakingSuggestedResponseEn: e.target.value }))
+                                      }
+                                      placeholder="I would like a medium cappuccino, please."
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {blockKey === 'writing' && (
+                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                    Proposta de Produção de Texto (em português)
+                                  </label>
+                                  <textarea
+                                    rows={3}
+                                    value={singleForm.writingPromptPt}
+                                    onChange={(e) => setSingleForm((p) => ({ ...p, writingPromptPt: e.target.value }))}
+                                    placeholder="Ex: Escreva um parágrafo de 5 linhas descrevendo sua rotina matinal em inglês..."
+                                    className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                    Modelo de Resposta em Inglês (opcional)
+                                  </label>
+                                  <textarea
+                                    rows={3}
+                                    value={singleForm.writingModelAnswer}
+                                    onChange={(e) =>
+                                      setSingleForm((p) => ({ ...p, writingModelAnswer: e.target.value }))
+                                    }
+                                    placeholder="Ex: Every morning I wake up at 7 AM, make coffee, and study English for 20 minutes..."
+                                    className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {blockKey === 'grammar' && (
+                              <div className="space-y-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                      Tópico Gramatical
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={singleForm.grammarTopic}
+                                      onChange={(e) => setSingleForm((p) => ({ ...p, grammarTopic: e.target.value }))}
+                                      placeholder="Ex: Present Simple & Frequency Adverbs"
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                      Fórmula / Estrutura
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={singleForm.grammarFormula}
+                                      onChange={(e) => setSingleForm((p) => ({ ...p, grammarFormula: e.target.value }))}
+                                      placeholder="Ex: Subject + always/usually + verb (+ s/es)"
+                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                    />
+                                  </div>
+                                </div>
+                                <div>
+                                  <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                    Explicação Clara em Português
+                                  </label>
+                                  <textarea
+                                    rows={3}
+                                    value={singleForm.grammarNotePt}
+                                    onChange={(e) => setSingleForm((p) => ({ ...p, grammarNotePt: e.target.value }))}
+                                    placeholder="Explique quando usar esta estrutura, exceções e dicas práticas..."
+                                    className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 text-xs text-white"
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {blockKey === 'vocabulary' && (
+                              <div>
+                                <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                  Vocabulário e Expressões (1 por linha: palavra | tradução | IPA | classe | frase exemplo EN)
+                                </label>
+                                <textarea
+                                  rows={5}
+                                  value={singleForm.vocabText}
+                                  onChange={(e) => setSingleForm((p) => ({ ...p, vocabText: e.target.value }))}
+                                  placeholder="beverage | bebida | /ˈbev.ər.ɪdʒ/ | noun | Would you like a hot beverage?&#10;receipt | recibo | /rɪˈsiːt/ | noun | Here is your receipt.&#10;to go | para viagem | /tuː ɡoʊ/ | expression | I will take my coffee to go."
+                                  className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 font-mono text-xs text-indigo-100"
+                                />
+                              </div>
+                            )}
+
+                            {blockKey === 'exercises' && (
+                              <div>
+                                <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
+                                  Atividades / Quiz Personalizado (1 por linha: Pergunta | Opção A ; Opção B ; Opção C ; Opção D | Resposta Correta | Explicação PT)
+                                </label>
+                                <textarea
+                                  rows={5}
+                                  value={singleForm.exercisesText}
+                                  onChange={(e) => setSingleForm((p) => ({ ...p, exercisesText: e.target.value }))}
+                                  placeholder="Qual frase está mais educada em inglês? | I want coffee ; I would like a coffee, please ; Give me coffee | I would like a coffee, please | 'Would like' é a forma polida padrão."
+                                  className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 font-mono text-xs text-rose-100"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Publish & Free Preview Switches */}
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-indigo-400/20">
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-indigo-400/20">
                   <div className="flex flex-wrap items-center gap-5 text-xs text-indigo-100">
                     <label className="inline-flex items-center gap-2 cursor-pointer">
                       <input
@@ -988,37 +1697,130 @@ export function AdminCommandCenter() {
               </form>
             )}
 
-            {/* SUB-TAB 2: MASS / BULK CREATION STUDIO */}
+            {/* SUB-TAB 2: MASS / BULK CREATION STUDIO + PERFECT AI PROMPT + FILE UPLOAD */}
             {contentSubTab === 'bulk' && (
               <div className="rounded-3xl bg-[#131645] border border-amber-400/35 p-6 space-y-5 shadow-xl">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="font-display font-extrabold text-xl text-white flex items-center gap-2">
                       <Sparkles className="w-5 h-5 text-amber-300" />
-                      Modo Criação em Massa — Direcionamento Automático por Nível & Categoria
+                      Modo Criação em Massa — Prompt Perfeito, Arquivo & Direcionamento Automático
                     </h2>
                     <p className="text-xs text-indigo-200/85 mt-1 max-w-3xl">
-                      Crie quantas aulas quiser de uma só vez. Tudo é opcional: escolha o formato abaixo e use tags
-                      como <code className="text-amber-300">[A2 | Business]</code> ou{' '}
-                      <code className="text-amber-300">[B1]</code> para redirecionar automaticamente cada aula ao
-                      nível e categoria corretos.
+                      Crie quantas aulas quiser de uma só vez usando blocos completos com todas as 8 seções (Reading,
+                      Listening, Speaking, Writing, Grammar, Vocabulary, Exercises e Video), arquivo JSON/TXT/HTML ou
+                      listas rápidas. Use <code className="text-amber-300">[A2 | Business]</code> ou{' '}
+                      <code className="text-amber-300">[B1]</code> para direcionar automaticamente cada aula.
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setBulkRawText(BULK_EXAMPLES[bulkMode])}
-                    className="px-3.5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 text-xs font-bold cursor-pointer"
-                  >
-                    Inserir Exemplo Deste Modo
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowPromptHelper((v) => !v)}
+                      className="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>{showPromptHelper ? 'Ocultar Prompt Perfeito' : 'Ver Prompt Perfeito'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBulkRawText(BULK_EXAMPLES[bulkMode])}
+                      className="px-3.5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 text-xs font-bold cursor-pointer"
+                    >
+                      Inserir Exemplo Deste Modo
+                    </button>
+                  </div>
                 </div>
 
-                {/* 5 Bulk Mode Selector Buttons */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {/* PERFECT PROMPT TEMPLATE & DOWNLOADABLE FILE MODELS */}
+                {showPromptHelper && (
+                  <div className="rounded-2xl bg-[#0D1036] border border-cyan-400/35 p-4 sm:p-5 space-y-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-display font-bold text-sm text-white flex items-center gap-2">
+                          <FileCode2 className="w-4 h-4 text-cyan-300" />
+                          Modelo &ldquo;Prompt Perfeito&rdquo; para Gerar Aulas em Massa (ChatGPT / Gemini)
+                        </div>
+                        <p className="text-[11px] text-indigo-300 mt-0.5">
+                          Copie o prompt abaixo, cole na sua IA favorita substituindo apenas seus temas, e cole o
+                          resultado aqui (ou importe o arquivo gerado).
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => downloadTextFile('modelo-aulas-blocos.txt', BULK_SAMPLE_TXT)}
+                          className="px-3 py-1.5 rounded-lg bg-[#191F5A] hover:bg-[#242C7A] border border-indigo-400/30 text-indigo-100 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-amber-300" />
+                          Baixar Modelo .TXT
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadTextFile('modelo-aulas.json', BULK_SAMPLE_JSON, 'application/json;charset=utf-8')
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-[#191F5A] hover:bg-[#242C7A] border border-indigo-400/30 text-indigo-100 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-cyan-300" />
+                          Baixar Modelo .JSON
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { id: 'blocks', label: 'Blocos Completos (---) — 8 Seções' },
+                            { id: 'json', label: 'Arquivo JSON Estruturado' },
+                            { id: 'topics', label: 'Lista Rápida / Links' },
+                          ] as Array<{ id: PromptTemplateKey; label: string }>
+                        ).map((pt) => (
+                          <button
+                            key={pt.id}
+                            type="button"
+                            onClick={() => setPromptTab(pt.id)}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                              promptTab === pt.id
+                                ? 'bg-cyan-500 text-[#051B24]'
+                                : 'bg-[#161B52] text-indigo-200 hover:text-white'
+                            }`}
+                          >
+                            {pt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(`prompt-${promptTab}`, BULK_PROMPT_TEMPLATES[promptTab])}
+                        className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-violet-600 hover:brightness-110 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow"
+                      >
+                        {copiedKey === `prompt-${promptTab}` ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {copiedKey === `prompt-${promptTab}` ? 'Prompt Copiado!' : 'Copiar Prompt Perfeito'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <pre className="max-h-48 overflow-y-auto rounded-xl bg-[#070922] border border-indigo-400/20 p-3.5 text-[11px] font-mono text-indigo-100 whitespace-pre-wrap leading-relaxed">
+                      {BULK_PROMPT_TEMPLATES[promptTab]}
+                    </pre>
+                  </div>
+                )}
+
+                {/* 6 Bulk Mode Selector Buttons */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                   {(
                     [
                       { id: 'complete', label: 'Completo (Blocos ---)' },
+                      { id: 'json', label: 'JSON Estruturado' },
                       { id: 'topics', label: 'Somente Tópicos' },
                       { id: 'youtube', label: 'Links YouTube' },
                       { id: 'links', label: 'Links Áudio/Vídeo' },
@@ -1038,6 +1840,38 @@ export function AdminCommandCenter() {
                       {m.label}
                     </button>
                   ))}
+                </div>
+
+                {/* File Import Bar */}
+                <div className="rounded-2xl bg-[#0D1036] border border-dashed border-violet-400/45 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs text-indigo-200">
+                    <div className="font-bold text-white flex items-center gap-2">
+                      <Upload className="w-4 h-4 text-violet-300" />
+                      Importar Arquivo Pronto (.txt, .md, .json, .html)
+                    </div>
+                    <p className="text-[11px] text-indigo-300 mt-0.5">
+                      {uploadedFileName
+                        ? `Arquivo carregado: ${uploadedFileName}`
+                        : 'Selecione um arquivo do seu computador para preencher e validar todas as aulas automaticamente.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      ref={bulkFileInputRef}
+                      type="file"
+                      accept=".txt,.md,.json,.html,.htm,.csv"
+                      onChange={handleBulkFileUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => bulkFileInputRef.current?.click()}
+                      className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Selecionar Arquivo</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Default Target Destination */}
@@ -1094,7 +1928,7 @@ export function AdminCommandCenter() {
                 {/* Input Textarea */}
                 <div>
                   <label className="block text-xs font-semibold text-indigo-200 mb-1.5">
-                    Cole aqui seus tópicos, links, textos completos ou blocos HTML:
+                    Cole aqui seus blocos completos, JSON, tópicos, links ou HTML (ou use o botão Selecionar Arquivo acima):
                   </label>
                   <textarea
                     rows={10}
@@ -1147,7 +1981,7 @@ export function AdminCommandCenter() {
                             </span>
                             <span className="text-white font-semibold truncate">{item.title}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                             {item.youtubeUrl && (
                               <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 text-[10px] font-bold">
                                 YouTube
@@ -1161,6 +1995,21 @@ export function AdminCommandCenter() {
                             {item.audioUrl && (
                               <span className="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 text-[10px] font-bold">
                                 Áudio
+                              </span>
+                            )}
+                            {item.focusVocab && item.focusVocab.length > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 text-[10px] font-bold">
+                                Vocab ({item.focusVocab.length})
+                              </span>
+                            )}
+                            {item.customSpeaking?.phrases?.length ? (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 text-[10px] font-bold">
+                                Speaking
+                              </span>
+                            ) : null}
+                            {item.customQuiz && item.customQuiz.length > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200 text-[10px] font-bold">
+                                Quiz ({item.customQuiz.length})
                               </span>
                             )}
                             {item.htmlContent && (
@@ -1179,14 +2028,15 @@ export function AdminCommandCenter() {
                                   grammarTopic: item.grammarTopic || 'Prática Guiada',
                                   grammarFormula: item.grammarFormula || 'Subject + Verb',
                                   grammarNotePt: item.grammarNotePt || 'Conteúdo criado em massa.',
-                                  readingHeadline: item.title,
+                                  readingHeadline: item.readingHeadline || item.title,
                                   readingText: item.readingText || item.transcription || item.title,
                                   readingPt: item.readingPt || item.title,
-                                  listeningDialogue: item.transcription || item.title,
+                                  listeningDialogue: item.listeningDialogue || item.transcription || item.title,
                                   writingPromptPt: item.writingPromptPt || 'Pratique escrevendo em inglês.',
-                                  focusVocab: [
-                                    ['practice', 'prática', '/ˈpræk.tɪs/', 'noun', 'Daily practice works.'],
-                                  ],
+                                  focusVocab:
+                                    item.focusVocab && item.focusVocab.length > 0
+                                      ? item.focusVocab
+                                      : [['practice', 'prática', '/ˈpræk.tɪs/', 'noun', 'Daily practice works.']],
                                 })
                               }
                               className="px-2 py-1 rounded-lg bg-[#1A1F5B] hover:bg-cyan-600 text-cyan-200 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
@@ -1219,111 +2069,218 @@ export function AdminCommandCenter() {
               </div>
             )}
 
-            {/* SUB-TAB 3: MANAGE CREATED LESSONS */}
+            {/* SUB-TAB 3: MANAGE CREATED LESSONS — DIVIDED BY CATEGORY + FULL LIFECYCLE ACTIONS */}
             {contentSubTab === 'manage' && (
-              <div className="rounded-3xl bg-[#131645] border border-indigo-400/25 p-6 space-y-4 shadow-xl">
+              <div className="rounded-3xl bg-[#131645] border border-indigo-400/25 p-6 space-y-5 shadow-xl">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display font-bold text-lg text-white">
-                      Aulas Criadas pelo Admin ({filteredManagedLessons.length})
+                      Aulas Criadas pelo Admin — Divididas por Categoria ({filteredManagedLessons.length})
                     </h2>
                     <p className="text-xs text-indigo-300">
-                      Cada aula aparece automaticamente no nível CEFR e categoria escolhidos.
+                      Edite blocos, publique, oculte ou exclua qualquer aula. As alterações refletem imediatamente
+                      para os alunos.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={manageFilterCat}
-                      onChange={(e) => setManageFilterCat(e.target.value)}
-                      className="px-3 py-2 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
-                    >
-                      <option value="all">Todas Categorias</option>
-                      <option value="main_journey">Jornada CEFR</option>
-                      <option value="business">Business</option>
-                      <option value="biblical">Biblical</option>
-                      <option value="kids">Kids</option>
-                    </select>
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-indigo-300/70 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={manageQuery}
+                        onChange={(e) => setManageQuery(e.target.value)}
+                        placeholder="Buscar aula..."
+                        className="pl-8 pr-3 py-2 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white w-44"
+                      />
+                    </div>
                     <select
                       value={manageFilterCefr}
                       onChange={(e) => setManageFilterCefr(e.target.value)}
                       className="px-3 py-2 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
                     >
                       <option value="all">Todos Níveis</option>
-                      {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((c) => (
+                      {['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'SPEC', 'KIDS'].map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
                       ))}
                     </select>
+                    <select
+                      value={manageFilterStatus}
+                      onChange={(e) => setManageFilterStatus(e.target.value as 'all' | 'published' | 'hidden')}
+                      className="px-3 py-2 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-xs text-white"
+                    >
+                      <option value="all">Todos Status</option>
+                      <option value="published">Publicadas</option>
+                      <option value="hidden">Ocultas</option>
+                    </select>
                   </div>
                 </div>
 
-                {filteredManagedLessons.length === 0 ? (
+                {/* Category Division Tabs with Counts */}
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'all', label: 'Todas Categorias' },
+                      { id: 'main_journey', label: CATEGORY_LABELS.main_journey },
+                      { id: 'business', label: CATEGORY_LABELS.business },
+                      { id: 'biblical', label: CATEGORY_LABELS.biblical },
+                      { id: 'kids', label: CATEGORY_LABELS.kids },
+                    ] as Array<{ id: 'all' | CourseCategory; label: string }>
+                  ).map((ct) => (
+                    <button
+                      key={ct.id}
+                      type="button"
+                      onClick={() => setManageFilterCat(ct.id)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-2 ${
+                        manageFilterCat === ct.id
+                          ? 'bg-cyan-500 text-[#051B24] border-cyan-300 shadow'
+                          : 'bg-[#0D1036] border-indigo-400/25 text-indigo-200 hover:border-cyan-400/60'
+                      }`}
+                    >
+                      <span>{ct.label}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                          manageFilterCat === ct.id ? 'bg-[#051B24]/20 text-[#051B24]' : 'bg-indigo-500/25 text-indigo-200'
+                        }`}
+                      >
+                        {categoryCounts[ct.id]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {groupedManagedLessons.length === 0 ? (
                   <div className="rounded-2xl bg-[#0D1036] border border-indigo-400/20 p-8 text-center text-xs text-indigo-300">
-                    Nenhuma aula personalizada encontrada com este filtro. Use "Criar Aula" ou "Criação em Massa".
+                    Nenhuma aula personalizada encontrada nesta categoria ou filtro. Use &ldquo;Criar Aula&rdquo; ou
+                    &ldquo;Criação em Massa&rdquo;.
                   </div>
                 ) : (
-                  <div className="space-y-2.5 max-h-[520px] overflow-y-auto pr-1">
-                    {filteredManagedLessons.map((cl) => (
-                      <div
-                        key={cl.id}
-                        className="rounded-2xl bg-[#0D1036] border border-indigo-400/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-violet-600/30 text-violet-200 font-mono font-bold">
-                              {cl.cefr}
+                  <div className="space-y-6 max-h-[600px] overflow-y-auto pr-1">
+                    {groupedManagedLessons.map((group) => (
+                      <div key={group.category} className="space-y-2.5">
+                        <div className="flex items-center justify-between border-b border-indigo-400/20 pb-2">
+                          <div className="font-display font-bold text-sm text-cyan-200 flex items-center gap-2">
+                            <Layers className="w-4 h-4 text-cyan-400" />
+                            <span>{group.label}</span>
+                            <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-200 text-[11px] font-mono">
+                              {group.items.length} aula(s)
                             </span>
-                            <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 font-semibold">
-                              {CATEGORY_LABELS[(cl.category as CourseCategory) || 'main_journey']}
-                            </span>
-                            <span className="font-bold text-white text-sm truncate">{cl.title}</span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 text-indigo-300">
-                            <span>
-                              Unit {cl.moduleNumber} • Aula {cl.lessonNumber}
-                            </span>
-                            <span>• {cl.isPublished ? 'Publicada' : 'Oculta'}</span>
-                            {cl.isFreePreview && <span className="text-emerald-300 font-bold">• Grátis</span>}
-                            {cl.youtubeUrl && <span className="text-rose-300">• YouTube</span>}
-                            {cl.videoUrl && <span className="text-sky-300">• Vídeo</span>}
-                            {cl.audioUrl && <span className="text-violet-300">• Áudio</span>}
-                            {cl.htmlContent && <span className="text-amber-300">• HTML</span>}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handlePreviewSeed(cl)}
-                            className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 font-semibold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            Preview
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditLesson(cl)}
-                            className="px-3 py-1.5 rounded-lg bg-violet-600/25 hover:bg-violet-600 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleLessonPublish(cl)}
-                            className="px-3 py-1.5 rounded-lg bg-[#1A1F5B] text-indigo-200 hover:text-white cursor-pointer"
-                          >
-                            {cl.isPublished ? 'Ocultar' : 'Publicar'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteLesson(cl.id)}
-                            className="p-1.5 text-indigo-300 hover:text-rose-400 cursor-pointer"
-                            title="Excluir aula"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                        <div className="space-y-2.5">
+                          {group.items.map((cl) => {
+                            const visibleCount =
+                              DEFAULT_LESSON_SECTION_ORDER.length - (cl.hiddenSections?.length || 0);
+                            return (
+                              <div
+                                key={cl.id}
+                                className={`rounded-2xl border p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs ${
+                                  cl.isPublished
+                                    ? 'bg-[#0D1036] border-indigo-400/25'
+                                    : 'bg-[#0B0D2B] border-amber-400/30 opacity-85'
+                                }`}
+                              >
+                                <div className="space-y-1.5 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="px-2 py-0.5 rounded bg-violet-600/30 text-violet-200 font-mono font-bold">
+                                      {cl.cefr}
+                                    </span>
+                                    <span
+                                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                        cl.isPublished
+                                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                                          : 'bg-amber-400/20 text-amber-200 border border-amber-400/35'
+                                      }`}
+                                    >
+                                      {cl.isPublished ? 'Publicada' : 'Oculta'}
+                                    </span>
+                                    <span className="font-bold text-white text-sm truncate">{cl.title}</span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 text-indigo-300">
+                                    <span>
+                                      Unit {cl.moduleNumber} • Aula {cl.lessonNumber}
+                                    </span>
+                                    <span>• {visibleCount}/8 blocos visíveis</span>
+                                    {cl.isFreePreview && <span className="text-emerald-300 font-bold">• Grátis</span>}
+                                    {cl.youtubeUrl && <span className="text-rose-300">• YouTube</span>}
+                                    {cl.videoUrl && <span className="text-sky-300">• Vídeo</span>}
+                                    {cl.audioUrl && <span className="text-violet-300">• Áudio</span>}
+                                    {cl.htmlContent && <span className="text-amber-300">• HTML</span>}
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePreviewSeed(cl)}
+                                    className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    Preview
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditLesson(cl)}
+                                    className="px-3 py-1.5 rounded-lg bg-violet-600/30 hover:bg-violet-600 text-white font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                    Editar Blocos
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleLessonPublish(cl)}
+                                    className={`px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                                      cl.isPublished
+                                        ? 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-200'
+                                        : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200'
+                                    }`}
+                                  >
+                                    {cl.isPublished ? (
+                                      <>
+                                        <EyeOff className="w-3.5 h-3.5" />
+                                        <span>Ocultar</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Eye className="w-3.5 h-3.5" />
+                                        <span>Publicar</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  {confirmDeleteId === cl.id ? (
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteLesson(cl.id)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
+                                      >
+                                        Confirmar Exclusão
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteId(null)}
+                                        className="px-2 py-1.5 rounded-lg bg-[#1A1F5B] text-indigo-200 cursor-pointer"
+                                      >
+                                        Cancelar
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(cl.id)}
+                                      className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                      title="Excluir aula"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Excluir</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     ))}
@@ -1564,19 +2521,46 @@ export function AdminCommandCenter() {
                     </div>
                   </div>
 
-                  {/* LIVE CHECKOUT VERIFICATION TEST */}
+                  {/* LIVE CHECKOUT VERIFICATION TEST (PIX/BOLETO/CARD + RECURRING) */}
                   <form
                     onSubmit={handleTestMpCheckout}
                     className="rounded-2xl bg-[#0F123B] border border-cyan-400/35 p-4 space-y-3"
                   >
                     <div className="font-display font-bold text-sm text-white flex items-center gap-2">
                       <Play className="w-4 h-4 text-emerald-400" />
-                      Certificar Funcionamento do Checkout Real (Mercado Pago)
+                      Certificar Funcionamento do Checkout Real (PIX, Boleto, Cartão e Saldo)
                     </div>
                     <p className="text-xs text-indigo-200/85">
-                      Gere um link real de checkout de R$ 29,90/mês agora mesmo para confirmar que seu token do
-                      Mercado Pago está aceitando assinaturas.
+                      Meios autorizados no Checkout Pro:{' '}
+                      <strong className="text-emerald-300">
+                        {(mpAdminStatus.acceptedMethods || ['PIX', 'Boleto Bancário', 'Cartão de Crédito', 'Débito', 'Saldo MP']).join(' • ')}
+                      </strong>
+                      . Gere um link real de R$ 29,90 agora para confirmar na tela do Mercado Pago.
                     </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMpTestMode('checkout_pro')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
+                          mpTestMode === 'checkout_pro'
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                            : 'bg-[#080A26] border-indigo-400/25 text-indigo-300'
+                        }`}
+                      >
+                        Checkout Pro (PIX, Boleto, Cartão e Saldo)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMpTestMode('recurring')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
+                          mpTestMode === 'recurring'
+                            ? 'bg-violet-500/25 border-violet-400 text-violet-200'
+                            : 'bg-[#080A26] border-indigo-400/25 text-indigo-300'
+                        }`}
+                      >
+                        Recorrente Automático (Cartão Mensal)
+                      </button>
+                    </div>
                     <div className="flex flex-col sm:flex-row gap-2.5">
                       <input
                         type="email"
@@ -1606,8 +2590,12 @@ export function AdminCommandCenter() {
                         {mpTestResult.ok ? (
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                              <strong>Checkout Mercado Pago 100% operacional!</strong> Preapproval criado (
-                              <code>{mpTestResult.preapprovalId}</code>) em modo{' '}
+                              <strong>
+                                {mpTestResult.paymentMode === 'checkout_pro'
+                                  ? 'Checkout Pro (PIX, Boleto, Cartão e Saldo) 100% operacional!'
+                                  : 'Checkout Recorrente 100% operacional!'}
+                              </strong>{' '}
+                              Referência criada (<code>{mpTestResult.preapprovalId}</code>) em modo{' '}
                               <strong className="uppercase">{mpTestResult.env}</strong>.
                             </div>
                             <a
