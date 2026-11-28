@@ -330,8 +330,46 @@ function buildPreviewSeed(form: SingleLessonFormState): LessonSeed {
 
 export function AdminCommandCenter() {
   const { profile, setViewAsStudent, refreshCustomLessons, refreshDashboard, logout, navigate } = useAuth();
-  const [tab, setTab] = useState<AdminTab>('content');
-  const [contentSubTab, setContentSubTab] = useState<ContentSubTab>('single');
+  const [tab, setTabState] = useState<AdminTab>(() => {
+    try {
+      const saved = localStorage.getItem('fluent_immersion_admin_tab') as AdminTab | null;
+      if (saved && ['content', 'payments', 'students', 'analytics', 'security'].includes(saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'content';
+  });
+  const [contentSubTab, setContentSubTabState] = useState<ContentSubTab>(() => {
+    try {
+      const saved = localStorage.getItem('fluent_immersion_admin_subtab') as ContentSubTab | null;
+      if (saved && ['single', 'bulk', 'list'].includes(saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'single';
+  });
+
+  const setTab = (next: AdminTab) => {
+    setTabState(next);
+    try {
+      localStorage.setItem('fluent_immersion_admin_tab', next);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const setContentSubTab = (next: ContentSubTab) => {
+    setContentSubTabState(next);
+    try {
+      localStorage.setItem('fluent_immersion_admin_subtab', next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const [overview, setOverview] = useState<any>(null);
   const [students, setStudents] = useState<any[]>([]);

@@ -348,15 +348,25 @@ function verifySecret(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-function signToken(payload: { userId: string; role: string }): string {
+interface SessionTokenPayload {
+  userId: string;
+  role: string;
+  email?: string;
+  fullName?: string;
+}
+
+// Long-lived session (365 days) so students stay logged in across refreshes until they explicitly sign out
+const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+
+function signToken(payload: SessionTokenPayload): string {
   const body = Buffer.from(
-    JSON.stringify({ ...payload, iat: Date.now(), exp: Date.now() + 7 * 24 * 60 * 60 * 1000 })
+    JSON.stringify({ ...payload, iat: Date.now(), exp: Date.now() + SESSION_TTL_MS })
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
   return `${body}.${sig}`;
 }
 
-function verifyToken(token: string): { userId: string; role: string } | null {
+function verifyToken(token: string): SessionTokenPayload | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
@@ -367,7 +377,12 @@ function verifyToken(token: string): { userId: string; role: string } | null {
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (parsed.exp && Date.now() > parsed.exp) return null;
-    return { userId: parsed.userId, role: parsed.role };
+    return {
+      userId: String(parsed.userId || ''),
+      role: String(parsed.role || 'student'),
+      email: typeof parsed.email === 'string' ? parsed.email : undefined,
+      fullName: typeof parsed.fullName === 'string' ? parsed.fullName : undefined,
+    };
   } catch {
     return null;
   }
@@ -644,9 +659,48 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
     res.status(401).json({ error: 'Token expirado ou inválido. Faça login novamente.' });
     return;
   }
-  const user = db
+  let user = db
     .prepare('SELECT id, email, role, status, full_name, current_level FROM users WHERE id = ?')
     .get(decoded.userId) as AuthedRequest['authUser'] | undefined;
+
+  // Serverless cold-start resilience: if the HMAC-signed token is valid but ephemeral /tmp SQLite
+  // reset, resolve by email or re-hydrate the authenticated user row so the user stays logged in.
+  if (!user && decoded.email) {
+    const normalizedEmail = decoded.email.trim().toLowerCase();
+    user = db
+      .prepare('SELECT id, email, role, status, full_name, current_level FROM users WHERE email = ?')
+      .get(normalizedEmail) as AuthedRequest['authUser'] | undefined;
+
+    if (!user && decoded.userId) {
+      const now = new Date().toISOString();
+      const restoredRole = normalizedEmail === BOOTSTRAP_ADMIN_EMAIL ? 'admin' : 'student';
+      const restoredName = (decoded.fullName || normalizedEmail.split('@')[0] || 'Aluno').slice(0, 120);
+      db.prepare(
+        `INSERT OR IGNORE INTO users (
+          id, email, password_hash, full_name, role, status, current_level, unlocked_levels,
+          xp_points, streak_days, best_streak_days, weekly_goal_minutes, last_study_date, created_at
+        ) VALUES (?, ?, ?, ?, ?, 'active', 'A1', ?, 50, 1, 1, 150, ?, ?)`
+      ).run(
+        decoded.userId,
+        normalizedEmail,
+        hashSecret(crypto.randomBytes(24).toString('hex')),
+        restoredName,
+        restoredRole,
+        JSON.stringify(restoredRole === 'admin' ? ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] : ['A1']),
+        now.slice(0, 10),
+        now
+      );
+      db.prepare(
+        `INSERT OR IGNORE INTO subscriptions (id, user_id, plan_name, price_brl, status, updated_at)
+         VALUES (?, ?, 'FLUENT IMMERSION MEMBERSHIP', 29.90, ?, ?)`
+      ).run(crypto.randomUUID(), decoded.userId, restoredRole === 'admin' ? 'active' : 'none', now);
+
+      user = db
+        .prepare('SELECT id, email, role, status, full_name, current_level FROM users WHERE id = ?')
+        .get(decoded.userId) as AuthedRequest['authUser'] | undefined;
+    }
+  }
+
   if (!user) {
     res.status(401).json({ error: 'Usuário não encontrado.' });
     return;
@@ -751,7 +805,12 @@ export function createApiApp() {
     ).run(crypto.randomUUID(), id, now);
 
     const row = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as Record<string, unknown>;
-    const token = signToken({ userId: id, role: 'student' });
+    const token = signToken({
+      userId: id,
+      role: 'student',
+      email: String(row.email || ''),
+      fullName: String(row.full_name || ''),
+    });
     res.status(201).json({ token, profile: mapProfile(row) });
   });
 
@@ -767,7 +826,12 @@ export function createApiApp() {
       res.status(403).json({ error: 'Esta conta foi suspensa pela administração.' });
       return;
     }
-    const token = signToken({ userId: String(row.id), role: String(row.role) });
+    const token = signToken({
+      userId: String(row.id),
+      role: String(row.role),
+      email: String(row.email || ''),
+      fullName: String(row.full_name || ''),
+    });
     res.json({ token, profile: mapProfile(row) });
   });
 
@@ -875,7 +939,12 @@ export function createApiApp() {
         row = db.prepare('SELECT * FROM users WHERE id = ?').get(String(row.id)) as Record<string, unknown>;
       }
 
-      const token = signToken({ userId: String(row.id), role: String(row.role) });
+      const token = signToken({
+        userId: String(row.id),
+        role: String(row.role),
+        email: String(row.email || ''),
+        fullName: String(row.full_name || ''),
+      });
       res.json({ token, profile: mapProfile(row) });
     } catch {
       res.status(502).json({ error: 'Erro temporário ao verificar autenticação com o Firebase.' });

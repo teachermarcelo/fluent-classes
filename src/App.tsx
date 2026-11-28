@@ -21,8 +21,14 @@ function RouterView() {
 
   // Public Routes
   if (cleanPath === '/') return <LandingPage />;
-  if (cleanPath === '/login') return <AuthPages mode="login" />;
-  if (cleanPath === '/register') return <AuthPages mode="register" />;
+  if (cleanPath === '/login' || cleanPath === '/register') {
+    if (profile) {
+      const queryNext = new URLSearchParams(window.location.search).get('next');
+      if (queryNext === 'checkout') return <SubscriptionPage autoCheckout />;
+      return isRealAdmin ? <AdminCommandCenter /> : <StudentDashboard />;
+    }
+    return <AuthPages mode={cleanPath === '/login' ? 'login' : 'register'} />;
+  }
   if (cleanPath === '/forgot-password') return <AuthPages mode="forgot" />;
   if (cleanPath === '/admin-login') {
     if (profile && isRealAdmin) return <AdminCommandCenter />;

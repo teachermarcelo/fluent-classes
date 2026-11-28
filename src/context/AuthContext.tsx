@@ -1,6 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { apiRequest, getStoredToken, setStoredToken } from '../lib/api';
+import {
+  ApiError,
+  apiRequest,
+  getCachedDashboard,
+  getSavedLastRoute,
+  getStoredToken,
+  getStoredViewAsStudent,
+  setCachedDashboard,
+  setSavedLastRoute,
+  setStoredToken,
+  setStoredViewAsStudent,
+} from '../lib/api';
 import {
   auth,
   googleProvider,
@@ -8,6 +19,35 @@ import {
   syncDashboardToFirestore,
 } from '../lib/firebase';
 import type { DashboardPayload, LessonSeed, UserProfile } from '../types/lms';
+
+const AUTH_ONLY_PATHS = new Set(['/login', '/register', '/forgot-password', '/admin-login']);
+
+function isAuthOnlyPath(routeStr: string): boolean {
+  const clean = routeStr.split('?')[0].replace(/\/+$/, '') || '/';
+  return AUTH_ONLY_PATHS.has(clean);
+}
+
+function getInitialRoute(): string {
+  const browserRoute = `${window.location.pathname}${window.location.search}` || '/';
+  const hasSession = Boolean(getStoredToken());
+  if (!hasSession) return browserRoute;
+
+  const cleanBrowser = browserRoute.split('?')[0].replace(/\/+$/, '') || '/';
+  // If reloading at root "/" (common in iframe reloads) and the user was on a specific inner page,
+  // restore them seamlessly to the exact page they were viewing.
+  if (cleanBrowser === '/') {
+    const saved = getSavedLastRoute();
+    if (saved && saved !== '/' && !isAuthOnlyPath(saved)) {
+      try {
+        window.history.replaceState({}, '', saved);
+      } catch {
+        // ignore history errors
+      }
+      return saved;
+    }
+  }
+  return browserRoute;
+}
 
 interface AuthContextValue {
   route: string;
@@ -38,18 +78,24 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [route, setRoute] = useState<string>(
-    () => `${window.location.pathname}${window.location.search}` || '/'
-  );
+  const [route, setRoute] = useState<string>(() => getInitialRoute());
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isFirebaseAuthReady, setIsFirebaseAuthReady] = useState<boolean>(false);
   const [isFirebaseSynced, setIsFirebaseSynced] = useState<boolean>(false);
-  const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
+  const [dashboard, setDashboard] = useState<DashboardPayload | null>(() =>
+    getStoredToken() ? getCachedDashboard() : null
+  );
   const [customLessons, setCustomLessons] = useState<LessonSeed[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [viewAsStudent, setViewAsStudentState] = useState<boolean>(false);
-  const [studentPreviewSubscribed, setStudentPreviewSubscribed] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(() => {
+    const hasTok = Boolean(getStoredToken());
+    const hasCache = Boolean(getCachedDashboard());
+    return hasTok && !hasCache;
+  });
+  const [viewAsStudent, setViewAsStudentState] = useState<boolean>(() => getStoredViewAsStudent().active);
+  const [studentPreviewSubscribed, setStudentPreviewSubscribedState] = useState<boolean>(
+    () => getStoredViewAsStudent().subscribed
+  );
   const [checkoutBusy, setCheckoutBusy] = useState<boolean>(false);
 
   const navigate = useCallback((to: string) => {
@@ -58,13 +104,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.history.pushState({}, '', to);
     }
     setRoute(to);
+    if (getStoredToken() && !isAuthOnlyPath(to)) {
+      setSavedLastRoute(to);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
-    const onPop = () => setRoute(`${window.location.pathname}${window.location.search}` || '/');
+    const onPop = () => {
+      const nextRoute = `${window.location.pathname}${window.location.search}` || '/';
+      setRoute(nextRoute);
+      if (getStoredToken() && !isAuthOnlyPath(nextRoute)) {
+        setSavedLastRoute(nextRoute);
+      }
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Persist current route whenever the logged-in user stays on or reloads an authenticated page
+  useEffect(() => {
+    if (token && route && !isAuthOnlyPath(route)) {
+      setSavedLastRoute(route);
+    }
+  }, [token, route]);
+
+  // Keep session synchronized across tabs (only signs out if another tab explicitly cleared token)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'fluent_immersion_session_token') {
+        const nextTok = getStoredToken();
+        setToken(nextTok);
+        if (!nextTok) {
+          setDashboard(null);
+          setViewAsStudentState(false);
+          setStudentPreviewSubscribedState(false);
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   useEffect(() => {
@@ -90,6 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshDashboard = useCallback(async () => {
     const activeToken = getStoredToken();
     if (!activeToken) {
+      setCachedDashboard(null);
       setDashboard(null);
       setLoading(false);
       return;
@@ -97,10 +177,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await apiRequest<DashboardPayload>('/api/dashboard', { token: activeToken });
       setDashboard(data);
-    } catch {
-      setStoredToken(null);
-      setToken(null);
-      setDashboard(null);
+      setCachedDashboard(data);
+    } catch (err) {
+      // Only clear the session if the server explicitly rejected the token (401/403).
+      // Transient network hiccups or server restarts must NOT log the user out!
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setStoredToken(null);
+        setCachedDashboard(null);
+        setSavedLastRoute(null);
+        setStoredViewAsStudent(false, false);
+        setToken(null);
+        setDashboard(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -158,11 +246,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return subStatus === 'active' || subStatus === 'authorized';
   })();
 
+  const setStudentPreviewSubscribed = useCallback(
+    (value: boolean) => {
+      setStudentPreviewSubscribedState(value);
+      setStoredViewAsStudent(viewAsStudent, value);
+    },
+    [viewAsStudent]
+  );
+
   const setViewAsStudent = useCallback(
     (value: boolean) => {
       setViewAsStudentState(value);
+      setStudentPreviewSubscribedState(false);
+      setStoredViewAsStudent(value, false);
       if (value) {
-        setStudentPreviewSubscribed(false);
         navigate('/dashboard');
       } else {
         navigate('/admin');
@@ -210,6 +307,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (targetNext === 'checkout') {
       return '/checkout';
     }
+    // If the user was already on a specific protected page (e.g. /lesson/a1-m1-l1) when prompted to log in,
+    // keep them right on that exact page!
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    const cleanCurrent = currentPath.split('?')[0].replace(/\/+$/, '') || '/';
+    if (cleanCurrent !== '/' && !isAuthOnlyPath(cleanCurrent)) {
+      if (cleanCurrent.startsWith('/admin') && userProfile.role !== 'admin') {
+        return '/dashboard';
+      }
+      return currentPath;
+    }
     if (userProfile.role === 'admin') {
       return '/admin';
     }
@@ -230,6 +337,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStoredToken(res.token);
       setToken(res.token);
       setViewAsStudentState(false);
+      setStudentPreviewSubscribedState(false);
+      setStoredViewAsStudent(false, false);
       await refreshDashboard();
       navigate(resolvePostAuthRoute(res.profile, nextOverride));
       return res.profile;
@@ -247,6 +356,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStoredToken(res.token);
       setToken(res.token);
       setViewAsStudentState(false);
+      setStudentPreviewSubscribedState(false);
+      setStoredViewAsStudent(false, false);
       await refreshDashboard();
       navigate(resolvePostAuthRoute(res.profile, nextOverride));
       return res.profile;
@@ -264,6 +375,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStoredToken(res.token);
       setToken(res.token);
       setViewAsStudentState(false);
+      setStudentPreviewSubscribedState(false);
+      setStoredViewAsStudent(false, false);
       await refreshDashboard();
       navigate(resolvePostAuthRoute(res.profile, nextOverride));
       return res.profile;
@@ -274,10 +387,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     void signOut(auth).catch(() => {});
     setStoredToken(null);
+    setCachedDashboard(null);
+    setSavedLastRoute(null);
+    setStoredViewAsStudent(false, false);
+    try {
+      localStorage.removeItem('fluent_immersion_admin_tab');
+      localStorage.removeItem('fluent_immersion_admin_subtab');
+    } catch {
+      // ignore storage errors
+    }
     setToken(null);
     setDashboard(null);
     setViewAsStudentState(false);
-    setStudentPreviewSubscribed(false);
+    setStudentPreviewSubscribedState(false);
     setIsFirebaseSynced(false);
     navigate('/');
   }, [navigate]);
