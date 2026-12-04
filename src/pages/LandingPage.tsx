@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/Layout';
+import { ThemeToggleButton } from '../context/ThemeContext';
 import heroStudentImg from '../assets/images/hero_student_london_1795868426333.jpg';
 import lessonTeacherImg from '../assets/images/lesson_teacher_preview_1795868426968.jpg';
 
@@ -138,31 +139,32 @@ export function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080722] text-slate-100 overflow-x-hidden">
-      {/* Top 3-Zone Navigation Bar — Matching Reference Image 4 */}
-      <header className="sticky top-0 z-40 bg-[#0A092B]/85 backdrop-blur-xl border-b border-indigo-400/15">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#080722] text-slate-900 dark:text-slate-100 overflow-x-hidden transition-colors">
+      {/* Top 3-Zone Navigation Bar */}
+      <header className="sticky top-0 z-40 bg-white/90 dark:bg-[#0A092B]/85 backdrop-blur-xl border-b border-slate-200 dark:border-indigo-400/15">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[76px] flex items-center justify-between gap-4">
           <BrandLogo onClick={() => navigate('/')} />
 
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-indigo-100/90">
-            <a href="#inicio" className="hover:text-white transition-colors whitespace-nowrap">
+          <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-slate-600 dark:text-indigo-100/90">
+            <a href="#inicio" className="hover:text-violet-700 dark:hover:text-white transition-colors whitespace-nowrap">
               Início
             </a>
-            <a href="#o-curso" className="hover:text-white transition-colors whitespace-nowrap">
+            <a href="#o-curso" className="hover:text-violet-700 dark:hover:text-white transition-colors whitespace-nowrap">
               O Curso
             </a>
-            <a href="#como-funciona" className="hover:text-white transition-colors whitespace-nowrap">
+            <a href="#como-funciona" className="hover:text-violet-700 dark:hover:text-white transition-colors whitespace-nowrap">
               Como Funciona
             </a>
-            <a href="#planos" className="hover:text-white transition-colors whitespace-nowrap">
+            <a href="#planos" className="hover:text-violet-700 dark:hover:text-white transition-colors whitespace-nowrap">
               Planos
             </a>
-            <a href="#depoimentos" className="hover:text-white transition-colors whitespace-nowrap">
+            <a href="#depoimentos" className="hover:text-violet-700 dark:hover:text-white transition-colors whitespace-nowrap">
               Depoimentos
             </a>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <ThemeToggleButton compact />
             {profile ? (
               <button
                 type="button"
@@ -176,7 +178,7 @@ export function LandingPage() {
                 <button
                   type="button"
                   onClick={() => navigate('/login')}
-                  className="hidden sm:inline-flex px-3.5 py-2 text-sm font-semibold text-indigo-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                  className="hidden sm:inline-flex px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-indigo-200 hover:text-violet-700 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Entrar
                 </button>
@@ -193,8 +195,8 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* HERO SECTION — Matching Reference Image 4 */}
-      <section id="inicio" className="relative pt-8 pb-12 sm:pt-10 sm:pb-16 overflow-hidden">
+      {/* HERO SECTION — Rich Dark Showcase preserved in both themes for visual contrast */}
+      <section id="inicio" className="relative pt-8 pb-12 sm:pt-10 sm:pb-16 overflow-hidden bg-[#080722] text-slate-100">
         {/* Atmospheric Cosmic Glows */}
         <div className="pointer-events-none absolute -top-24 left-1/4 w-[620px] h-[520px] rounded-full bg-violet-600/25 blur-[130px]" />
         <div className="pointer-events-none absolute top-24 right-0 w-[480px] h-[480px] rounded-full bg-fuchsia-600/20 blur-[130px]" />
@@ -501,13 +503,13 @@ export function LandingPage() {
       </section>
 
       {/* SECTION: O CURSO — CEFR A1 AO C2 + ESPECIALIZAÇÕES */}
-      <section id="o-curso" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#0B0A2B]">
+      <section id="o-curso" className="py-16 sm:py-20 border-t border-slate-200 dark:border-indigo-400/15 bg-white dark:bg-[#0B0A2B]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-10">
-            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white">
-              Jornada estruturada do <span className="text-amber-300">A1 ao C2</span>
+            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white">
+              Jornada estruturada do <span className="text-amber-500 dark:text-amber-300">A1 ao C2</span>
             </h2>
-            <p className="text-indigo-200/85 mt-3 text-sm sm:text-base">
+            <p className="text-slate-600 dark:text-indigo-200/85 mt-3 text-sm sm:text-base">
               Cada aula combina explicação em vídeo/áudio, texto de leitura, vocabulário interativo, gramática,
               listening, speaking, writing e exercícios com progresso salvo automaticamente.
             </p>
@@ -517,25 +519,25 @@ export function LandingPage() {
             {ROADMAP_LEVELS.map((lvl) => (
               <div
                 key={lvl.code}
-                className={`rounded-2xl bg-gradient-to-b ${lvl.color} bg-[#141447] border p-6 flex flex-col justify-between`}
+                className={`rounded-2xl bg-gradient-to-b ${lvl.color} bg-slate-50 dark:bg-[#141447] border border-slate-200 dark:border-indigo-400/25 p-6 flex flex-col justify-between shadow-sm`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className={`font-display font-extrabold text-2xl ${lvl.codeColor}`}>
-                      {lvl.code} <span className="text-white text-lg font-bold">• {lvl.title}</span>
+                    <span className="font-display font-extrabold text-2xl text-violet-700 dark:text-amber-300">
+                      {lvl.code} <span className="text-slate-900 dark:text-white text-lg font-bold">• {lvl.title}</span>
                     </span>
-                    <span className="text-[11px] font-bold text-indigo-200 bg-white/8 px-2.5 py-1 rounded-lg">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-indigo-200 bg-white dark:bg-white/10 border border-slate-200 dark:border-transparent px-2.5 py-1 rounded-lg">
                       {lvl.badge}
                     </span>
                   </div>
-                  <p className="text-sm text-indigo-200/85 leading-relaxed">{lvl.desc}</p>
+                  <p className="text-sm text-slate-600 dark:text-indigo-200/85 leading-relaxed">{lvl.desc}</p>
                 </div>
-                <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-indigo-200">
+                <div className="mt-5 pt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-xs text-slate-600 dark:text-indigo-200">
                   <span>Certificado PDF ao atingir 60%</span>
                   <button
                     type="button"
                     onClick={lvl.code === 'A1' ? handleStartFree : handleGoCheckout}
-                    className="font-bold text-amber-300 hover:text-amber-200 cursor-pointer"
+                    className="font-bold text-violet-700 dark:text-amber-300 hover:underline cursor-pointer"
                   >
                     {lvl.code === 'A1' ? 'Testar 3 aulas grátis →' : 'Assinar agora →'}
                   </button>
@@ -567,14 +569,14 @@ export function LandingPage() {
               return (
                 <div
                   key={sp.title}
-                  className="rounded-2xl bg-[#15174D] border border-indigo-400/20 p-5 flex items-start gap-3.5"
+                  className="rounded-2xl bg-slate-50 dark:bg-[#15174D] border border-slate-200 dark:border-indigo-400/20 p-5 flex items-start gap-3.5"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-violet-500/20 border border-violet-400/35 flex items-center justify-center shrink-0">
-                    <Icon className="w-5 h-5 text-amber-300" />
+                  <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-500/20 border border-violet-200 dark:border-violet-400/35 flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5 text-violet-700 dark:text-amber-300" />
                   </div>
                   <div>
-                    <h3 className="font-display font-bold text-white text-base">{sp.title}</h3>
-                    <p className="text-xs sm:text-sm text-indigo-200/80 mt-1 leading-relaxed">{sp.desc}</p>
+                    <h3 className="font-display font-bold text-slate-900 dark:text-white text-base">{sp.title}</h3>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-indigo-200/80 mt-1 leading-relaxed">{sp.desc}</p>
                   </div>
                 </div>
               );
@@ -584,13 +586,13 @@ export function LandingPage() {
       </section>
 
       {/* SECTION: COMO FUNCIONA */}
-      <section id="como-funciona" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#080722]">
+      <section id="como-funciona" className="py-16 sm:py-20 border-t border-slate-200 dark:border-indigo-400/15 bg-slate-50 dark:bg-[#080722]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white">
+            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white">
               Como funciona a sua evolução
             </h2>
-            <p className="text-indigo-200/80 mt-2.5 text-sm sm:text-base">
+            <p className="text-slate-600 dark:text-indigo-200/80 mt-2.5 text-sm sm:text-base">
               Comece gratuitamente em segundos e desbloqueie toda a plataforma quando estiver pronto.
             </p>
           </div>
@@ -615,11 +617,11 @@ export function LandingPage() {
             ].map((item) => (
               <div
                 key={item.step}
-                className="rounded-2xl bg-[#131444] border border-indigo-400/25 p-6 relative overflow-hidden"
+                className="rounded-2xl bg-white dark:bg-[#131444] border border-slate-200 dark:border-indigo-400/25 p-6 relative overflow-hidden shadow-sm"
               >
-                <div className="font-mono text-3xl font-extrabold text-violet-400/40 mb-3">{item.step}</div>
-                <h3 className="font-display font-bold text-lg text-white">{item.title}</h3>
-                <p className="text-sm text-indigo-200/85 mt-2 leading-relaxed">{item.desc}</p>
+                <div className="font-mono text-3xl font-extrabold text-violet-500/40 dark:text-violet-400/40 mb-3">{item.step}</div>
+                <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">{item.title}</h3>
+                <p className="text-sm text-slate-600 dark:text-indigo-200/85 mt-2 leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
@@ -627,28 +629,30 @@ export function LandingPage() {
       </section>
 
       {/* SECTION: PLANOS */}
-      <section id="planos" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#0B0A2B]">
+      <section id="planos" className="py-16 sm:py-20 border-t border-slate-200 dark:border-indigo-400/15 bg-white dark:bg-[#0B0A2B]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
-            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white">
+            <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white">
               Escolha como começar hoje
             </h2>
-            <p className="text-indigo-200/80 mt-2 text-sm sm:text-base">
+            <p className="text-slate-600 dark:text-indigo-200/80 mt-2 text-sm sm:text-base">
               Sem multas de fidelidade. Cancele sua assinatura mensal quando quiser.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             {/* Free Trial Card */}
-            <div className="rounded-3xl bg-[#131546] border border-indigo-400/25 p-7 flex flex-col justify-between">
+            <div className="rounded-3xl bg-slate-50 dark:bg-[#131546] border border-slate-200 dark:border-indigo-400/25 p-7 flex flex-col justify-between shadow-sm">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">Amostra Gratuita</div>
-                <h3 className="font-display font-extrabold text-2xl text-white mt-1">Conta Grátis</h3>
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="font-display font-extrabold text-4xl text-white">R$ 0</span>
-                  <span className="text-sm text-indigo-300">para testar</span>
+                <div className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-300">
+                  Amostra Gratuita
                 </div>
-                <ul className="mt-6 space-y-2.5 text-sm text-indigo-100/90">
+                <h3 className="font-display font-extrabold text-2xl text-slate-900 dark:text-white mt-1">Conta Grátis</h3>
+                <div className="mt-4 flex items-baseline gap-1">
+                  <span className="font-display font-extrabold text-4xl text-slate-900 dark:text-white">R$ 0</span>
+                  <span className="text-sm text-slate-500 dark:text-indigo-300">para testar</span>
+                </div>
+                <ul className="mt-6 space-y-2.5 text-sm text-slate-700 dark:text-indigo-100/90">
                   {[
                     'Cadastro instantâneo pelo e-mail',
                     'Acesso completo às 3 primeiras aulas do A1',
@@ -656,7 +660,7 @@ export function LandingPage() {
                     'Teste de nivelamento CEFR incluído',
                   ].map((f) => (
                     <li key={f} className="flex items-center gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
                       <span>{f}</span>
                     </li>
                   ))}
@@ -665,14 +669,14 @@ export function LandingPage() {
               <button
                 type="button"
                 onClick={handleStartFree}
-                className="mt-7 w-full py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-indigo-300/30 text-white font-display font-bold text-sm transition-colors cursor-pointer"
+                className="mt-7 w-full py-3.5 rounded-xl bg-white dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/15 border border-slate-300 dark:border-indigo-300/30 text-slate-900 dark:text-white font-display font-bold text-sm transition-colors cursor-pointer"
               >
                 Criar Conta Grátis (3 Aulas A1)
               </button>
             </div>
 
             {/* Premium Monthly Plan Card */}
-            <div className="rounded-3xl bg-gradient-to-b from-[#2A156E] to-[#17124C] border-2 border-amber-400/70 p-7 flex flex-col justify-between shadow-2xl shadow-violet-900/50">
+            <div className="rounded-3xl bg-gradient-to-b from-[#2A156E] to-[#17124C] border-2 border-amber-400/70 p-7 flex flex-col justify-between shadow-2xl shadow-violet-900/35">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-amber-300">Acesso Total</span>
@@ -715,11 +719,11 @@ export function LandingPage() {
       </section>
 
       {/* SECTION: DEPOIMENTOS */}
-      <section id="depoimentos" className="py-16 sm:py-20 border-t border-indigo-400/15 bg-[#080722]">
+      <section id="depoimentos" className="py-16 sm:py-20 border-t border-slate-200 dark:border-indigo-400/15 bg-slate-50 dark:bg-[#080722]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <h2 className="font-display font-extrabold text-3xl text-white">Quem estuda recomenda</h2>
-            <p className="text-indigo-200/80 mt-2 text-sm sm:text-base">
+            <h2 className="font-display font-extrabold text-3xl text-slate-900 dark:text-white">Quem estuda recomenda</h2>
+            <p className="text-slate-600 dark:text-indigo-200/80 mt-2 text-sm sm:text-base">
               Resultados reais de alunos evoluindo do básico à fluência no próprio ritmo.
             </p>
           </div>
@@ -727,7 +731,7 @@ export function LandingPage() {
             {TESTIMONIALS.map((t) => (
               <div
                 key={t.name}
-                className="rounded-2xl bg-[#131546] border border-indigo-400/20 p-6 flex flex-col justify-between"
+                className="rounded-2xl bg-white dark:bg-[#131546] border border-slate-200 dark:border-indigo-400/20 p-6 flex flex-col justify-between shadow-sm"
               >
                 <div>
                   <div className="flex items-center gap-1 text-amber-400 mb-3">
@@ -735,11 +739,11 @@ export function LandingPage() {
                       <Star key={n} className="w-4 h-4 fill-current" />
                     ))}
                   </div>
-                  <p className="text-sm text-indigo-100/90 leading-relaxed">"{t.quote}"</p>
+                  <p className="text-sm text-slate-700 dark:text-indigo-100/90 leading-relaxed">"{t.quote}"</p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-indigo-400/15">
-                  <div className="text-sm font-bold text-white">{t.name}</div>
-                  <div className="text-xs text-indigo-300">{t.role}</div>
+                <div className="mt-5 pt-3 border-t border-slate-200 dark:border-indigo-400/15">
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">{t.name}</div>
+                  <div className="text-xs text-slate-500 dark:text-indigo-300">{t.role}</div>
                 </div>
               </div>
             ))}
@@ -748,8 +752,8 @@ export function LandingPage() {
       </section>
 
       {/* QUIET FOOTER */}
-      <footer className="border-t border-indigo-400/15 bg-[#07061C] py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-indigo-300/80">
+      <footer className="border-t border-slate-200 dark:border-indigo-400/15 bg-white dark:bg-[#07061C] py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-indigo-300/80">
           <div className="flex items-center gap-3">
             <BrandLogo compact onClick={() => navigate('/')} />
             <span>© {new Date().getFullYear()} FLUENT IMMERSION. Todos os direitos reservados.</span>
@@ -758,21 +762,21 @@ export function LandingPage() {
             <button
               type="button"
               onClick={() => navigate('/verify')}
-              className="hover:text-white transition-colors cursor-pointer"
+              className="hover:text-violet-700 dark:hover:text-white transition-colors cursor-pointer"
             >
               Verificar Certificado
             </button>
             <button
               type="button"
               onClick={() => navigate('/register')}
-              className="hover:text-white transition-colors cursor-pointer"
+              className="hover:text-violet-700 dark:hover:text-white transition-colors cursor-pointer"
             >
               Criar Conta Grátis
             </button>
             <button
               type="button"
               onClick={() => navigate('/admin-login')}
-              className="inline-flex items-center gap-1 text-indigo-400 hover:text-cyan-300 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-slate-500 dark:text-indigo-400 hover:text-violet-700 dark:hover:text-cyan-300 transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Aba Admin</span>

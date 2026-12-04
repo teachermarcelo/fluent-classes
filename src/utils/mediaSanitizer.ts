@@ -139,13 +139,63 @@ export function expandTtsShortcodes(rawHtml: string): string {
 }
 
 /**
+ * Safely converts common legacy inline onclick speech/audio handlers
+ * (e.g., onclick="speak('Hello!')" or onclick="playConversation()" or onclick="stopSpeech()")
+ * into safe declarative data-tts / data-tts-action attributes BEFORE DOMPurify strips inline JS.
+ * Zero JavaScript is executed — purely declarative string extraction.
+ */
+export function extractLegacyInteractiveTriggers(rawHtml: string): string {
+  if (!rawHtml) return '';
+
+  return rawHtml.replace(
+    /<(button|a|span|div)([^>]*?)\sonclick\s*=\s*(?:"([^"]*)"|'([^']*)')([^>]*)>/gi,
+    (_full, tag: string, before: string, dqVal?: string, sqVal?: string, after?: string) => {
+      const handler = (dqVal ?? sqVal ?? '').trim();
+      const restAttrs = `${before}${after || ''}`;
+
+      // Stop action
+      if (/\b(stop|cancel|pause)\w*\s*\(/i.test(handler)) {
+        return `<${tag}${restAttrs} data-tts-action="stop">`;
+      }
+
+      // Play full conversation / dialogue / all
+      if (/\b(playConversation|playDialog\w*|playAll|readAll|speakAll)\s*\(/i.test(handler)) {
+        return `<${tag}${restAttrs} data-tts-action="play-section">`;
+      }
+
+      // Direct speech call with quoted string literal: speak('Hello world') / speak('What\'s your name?') / speak('I'm a student.')
+      const strArg =
+        handler.match(
+          /\b(?:speak\w*|say|talk|playText|playAudio|readAloud|pronounce|tts)\s*\(\s*(?:'((?:\\'|'(?=[a-zA-Z])|[^'])+)'|"((?:\\"|[^"])+)")/i
+        ) ||
+        handler.match(/SpeechSynthesisUtterance\s*\(\s*(?:'((?:\\'|'(?=[a-zA-Z])|[^'])+)'|"((?:\\"|[^"])+)")/i);
+
+      const extracted = (strArg?.[1] || strArg?.[2] || '')
+        .replace(/\\'/g, "'")
+        .replace(/\\"/g, '"')
+        .trim();
+
+      if (extracted) {
+        const accentMatch = handler.match(/(en-GB|en-US)/i);
+        const accentAttr = accentMatch ? ` data-accent="${accentMatch[1]}"` : '';
+        return `<${tag}${restAttrs} data-tts="${escapeHtmlAttr(extracted)}"${accentAttr}>`;
+      }
+
+      // Fallback: keep element clean (DOMPurify strips any remaining handlers)
+      return `<${tag}${restAttrs}>`;
+    }
+  );
+}
+
+/**
  * Sanitizes creator-supplied lesson HTML safely via DOMPurify, stripping scripts,
  * inline event handlers, and unsafe URI schemes while preserving rich formatting
- * and safe native English TTS triggers (data-tts / [tts ...]).
+ * and safe native English TTS triggers (data-tts / data-tts-action / [tts ...]).
  */
 export function sanitizeLessonHtml(rawHtml?: string | null): string {
   if (!rawHtml || typeof rawHtml !== 'string') return '';
-  const expanded = expandTtsShortcodes(rawHtml);
+  const withLegacyConverted = extractLegacyInteractiveTriggers(rawHtml);
+  const expanded = expandTtsShortcodes(withLegacyConverted);
   return DOMPurify.sanitize(expanded, {
     ALLOWED_TAGS: [
       'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr',
@@ -153,11 +203,12 @@ export function sanitizeLessonHtml(rawHtml?: string | null): string {
       'ul', 'ol', 'li', 'blockquote', 'pre', 'code',
       'table', 'thead', 'tbody', 'tr', 'th', 'td',
       'a', 'img', 'audio', 'video', 'source', 'figure', 'figcaption', 'details', 'summary',
+      'section', 'article', 'header',
     ],
     ALLOWED_ATTR: [
       'href', 'target', 'rel', 'src', 'alt', 'title', 'controls', 'width', 'height',
       'class', 'colspan', 'rowspan', 'type',
-      'data-tts', 'data-accent', 'data-rate', 'data-voice',
+      'data-tts', 'data-tts-action', 'data-accent', 'data-rate', 'data-voice',
     ],
     ALLOW_DATA_ATTR: false,
     FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input'],

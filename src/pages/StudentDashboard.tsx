@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Award,
   BookOpen,
   Calendar,
@@ -17,6 +18,7 @@ import {
   Lock,
   Mic,
   Play,
+  Sparkles,
   Star,
   Target,
   TrendingUp,
@@ -44,67 +46,89 @@ const CEFR_META: Record<
     activeGlow: string;
     titleAccent: string;
     barColor: string;
+    topBorder: string;
+    softBadge: string;
+    iconColor: string;
   }
 > = {
   A1: {
     shortName: 'Beginner',
     rank: 1,
-    tabBg: 'from-emerald-600/90 to-green-700/85',
-    tabBorder: 'border-emerald-400/70',
-    activeGlow: 'ring-2 ring-emerald-300/80 shadow-lg shadow-emerald-500/30',
-    titleAccent: 'text-emerald-400',
-    barColor: 'from-emerald-400 to-green-500',
+    tabBg: 'from-emerald-600 to-green-700',
+    tabBorder: 'border-emerald-300',
+    activeGlow: 'ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/30',
+    titleAccent: 'text-emerald-600 dark:text-emerald-400',
+    barColor: 'from-emerald-500 to-green-500',
+    topBorder: 'border-t-emerald-500',
+    softBadge: 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-400/40',
+    iconColor: 'text-emerald-600 dark:text-emerald-400',
   },
   A2: {
     shortName: 'Elementary',
     rank: 2,
-    tabBg: 'from-cyan-600/85 to-sky-700/85',
-    tabBorder: 'border-cyan-400/60',
-    activeGlow: 'ring-2 ring-cyan-300/80 shadow-lg shadow-cyan-500/30',
-    titleAccent: 'text-cyan-400',
-    barColor: 'from-cyan-400 to-sky-500',
+    tabBg: 'from-cyan-600 to-sky-700',
+    tabBorder: 'border-cyan-300',
+    activeGlow: 'ring-2 ring-cyan-400 shadow-lg shadow-cyan-500/30',
+    titleAccent: 'text-cyan-600 dark:text-cyan-400',
+    barColor: 'from-cyan-500 to-sky-500',
+    topBorder: 'border-t-cyan-500',
+    softBadge: 'bg-cyan-100 dark:bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 border-cyan-300 dark:border-cyan-400/40',
+    iconColor: 'text-cyan-600 dark:text-cyan-400',
   },
   B1: {
     shortName: 'Intermediate',
     rank: 3,
-    tabBg: 'from-blue-600/85 to-indigo-700/85',
-    tabBorder: 'border-blue-400/60',
-    activeGlow: 'ring-2 ring-blue-300/80 shadow-lg shadow-blue-500/30',
-    titleAccent: 'text-blue-400',
-    barColor: 'from-blue-400 to-indigo-500',
+    tabBg: 'from-blue-600 to-indigo-700',
+    tabBorder: 'border-blue-300',
+    activeGlow: 'ring-2 ring-blue-400 shadow-lg shadow-blue-500/30',
+    titleAccent: 'text-blue-600 dark:text-blue-400',
+    barColor: 'from-blue-500 to-indigo-500',
+    topBorder: 'border-t-blue-500',
+    softBadge: 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-200 border-blue-300 dark:border-blue-400/40',
+    iconColor: 'text-blue-600 dark:text-blue-400',
   },
   B2: {
     shortName: 'Upper-Int.',
     rank: 4,
-    tabBg: 'from-violet-600/85 to-indigo-800/85',
-    tabBorder: 'border-violet-400/60',
-    activeGlow: 'ring-2 ring-violet-300/80 shadow-lg shadow-violet-500/30',
-    titleAccent: 'text-violet-300',
-    barColor: 'from-violet-400 to-purple-500',
+    tabBg: 'from-violet-600 to-indigo-800',
+    tabBorder: 'border-violet-300',
+    activeGlow: 'ring-2 ring-violet-400 shadow-lg shadow-violet-500/30',
+    titleAccent: 'text-violet-600 dark:text-violet-300',
+    barColor: 'from-violet-500 to-purple-500',
+    topBorder: 'border-t-violet-500',
+    softBadge: 'bg-violet-100 dark:bg-violet-500/20 text-violet-800 dark:text-violet-200 border-violet-300 dark:border-violet-400/40',
+    iconColor: 'text-violet-600 dark:text-violet-400',
   },
   C1: {
     shortName: 'Advanced',
     rank: 5,
-    tabBg: 'from-fuchsia-700/85 to-purple-800/85',
-    tabBorder: 'border-fuchsia-400/60',
-    activeGlow: 'ring-2 ring-fuchsia-300/80 shadow-lg shadow-fuchsia-500/30',
-    titleAccent: 'text-fuchsia-300',
-    barColor: 'from-fuchsia-400 to-purple-500',
+    tabBg: 'from-fuchsia-700 to-purple-800',
+    tabBorder: 'border-fuchsia-300',
+    activeGlow: 'ring-2 ring-fuchsia-400 shadow-lg shadow-fuchsia-500/30',
+    titleAccent: 'text-fuchsia-600 dark:text-fuchsia-300',
+    barColor: 'from-fuchsia-500 to-purple-500',
+    topBorder: 'border-t-fuchsia-500',
+    softBadge: 'bg-fuchsia-100 dark:bg-fuchsia-500/20 text-fuchsia-800 dark:text-fuchsia-200 border-fuchsia-300 dark:border-fuchsia-400/40',
+    iconColor: 'text-fuchsia-600 dark:text-fuchsia-400',
   },
   C2: {
     shortName: 'Proficient',
     rank: 6,
-    tabBg: 'from-rose-700/85 to-red-800/85',
-    tabBorder: 'border-rose-400/60',
-    activeGlow: 'ring-2 ring-rose-300/80 shadow-lg shadow-rose-500/30',
-    titleAccent: 'text-rose-300',
-    barColor: 'from-rose-400 to-red-500',
+    tabBg: 'from-rose-700 to-red-800',
+    tabBorder: 'border-rose-300',
+    activeGlow: 'ring-2 ring-rose-400 shadow-lg shadow-rose-500/30',
+    titleAccent: 'text-rose-600 dark:text-rose-300',
+    barColor: 'from-rose-500 to-red-500',
+    topBorder: 'border-t-rose-500',
+    softBadge: 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-400/40',
+    iconColor: 'text-rose-600 dark:text-rose-400',
   },
 };
 
 export function StudentDashboard() {
-  const { dashboard, customLessons, hasFullAccess, startDirectCheckout, refreshDashboard, navigate } = useAuth();
+  const { dashboard, customLessons, hasFullAccess, refreshDashboard, navigate } = useAuth();
   const carouselRef = useRef<HTMLDivElement>(null);
+  const lessonsSectionRef = useRef<HTMLDivElement>(null);
   const [selectedCefr, setSelectedCefr] = useState<string>(dashboard?.profile.currentLevel || 'A1');
   const [showAllAchievements, setShowAllAchievements] = useState(false);
   const [checkInBusy, setCheckInBusy] = useState(false);
@@ -175,7 +199,7 @@ export function StudentDashboard() {
   const nextLessonInLevel =
     activeLevelLessons.find((l) => !completedLessonIds.has(l.id)) || activeLevelLessons[0];
 
-  const isSelectedUnlocked = hasFullAccess || activeLevelObj.cefr === 'A1';
+  const freeCountInLevel = activeLevelLessons.filter((l) => isLessonFreeTrial(l)).length;
 
   // Overall Progress Donut math
   const totalCompleted = completedLessonIds.size;
@@ -195,7 +219,14 @@ export function StudentDashboard() {
     carouselRef.current.scrollBy({ left: dir * 360, behavior: 'smooth' });
   };
 
-  // 4 highlight medals matching mockup
+  const handleSelectLevel = (cefr: string) => {
+    setSelectedCefr(cefr);
+    if (carouselRef.current) {
+      carouselRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+    }
+  };
+
+  // 4 highlight medals
   const topMedals = [
     {
       label: '1ª Aula',
@@ -226,13 +257,11 @@ export function StudentDashboard() {
   return (
     <AppLayout>
       <div className="space-y-5">
-        {/* TOP HERO BANNER — Matching Reference Mockup */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1A1D5E] via-[#222773] to-[#1A1C54] border border-indigo-400/25 shadow-2xl">
-          {/* Right London Artwork Backdrop */}
+        {/* TOP HERO BANNER */}
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1A1D5E] via-[#222773] to-[#1A1C54] border border-indigo-400/30 shadow-2xl">
           <div className="pointer-events-none absolute inset-y-0 right-0 w-full lg:w-[58%] opacity-40 lg:opacity-95">
             <LondonHeroArtwork className="w-full h-full object-cover" />
           </div>
-          {/* Soft dark fade on left for crisp contrast */}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#171952] via-[#171952]/92 lg:via-[#171952]/75 to-transparent" />
 
           <div className="relative px-6 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -245,48 +274,74 @@ export function StudentDashboard() {
                 pelo padrão internacional CEFR.
               </p>
 
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-[13px] font-medium text-white">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-6 h-6 rounded-full bg-violet-600 flex items-center justify-center">
-                    <Play className="w-3 h-3 fill-current text-white" />
+              {/* Interactive Quick-Jump Chips */}
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs sm:text-[13px] font-semibold text-white">
+                <button
+                  type="button"
+                  onClick={() => navigate(`/lesson/${nextLessonInLevel.id}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-violet-600/80 border border-white/15 transition-colors cursor-pointer"
+                >
+                  <span className="w-5 h-5 rounded-full bg-violet-500 flex items-center justify-center">
+                    <Play className="w-2.5 h-2.5 fill-current text-white" />
                   </span>
-                  Aulas Interativas
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Headphones className="w-4 h-4 text-cyan-300" />
-                  Áudios com Velocidade
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Mic className="w-4 h-4 text-fuchsia-300" />
-                  Prática de Fala
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-emerald-400" />
-                  Progresso Real
-                </span>
+                  <span>Aulas Interativas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/labs/listening')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-cyan-600/80 border border-white/15 transition-colors cursor-pointer"
+                >
+                  <Headphones className="w-3.5 h-3.5 text-cyan-300" />
+                  <span>Áudios com Velocidade</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/labs/speaking')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-fuchsia-600/80 border border-white/15 transition-colors cursor-pointer"
+                >
+                  <Mic className="w-3.5 h-3.5 text-fuchsia-300" />
+                  <span>Prática de Fala</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/course/english-master-journey?level=${activeLevelObj.cefr}`)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-emerald-600/80 border border-white/15 transition-colors cursor-pointer"
+                >
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>Progresso Real</span>
+                </button>
               </div>
             </div>
 
-            {/* Tilted Parchment Note Sticker — Matching Reference */}
-            <div className="hidden xl:flex shrink-0 items-center pr-2">
-              <div className="rotate-[-4deg] rounded-xl bg-[#FDF6E3] border-2 border-amber-200/90 px-5 py-4 shadow-2xl shadow-black/40 text-center max-w-[190px]">
+            {/* Tilted Parchment Note Sticker — Clickable to jump directly to current level */}
+            <button
+              type="button"
+              onClick={() => navigate(`/lesson/${nextLessonInLevel.id}`)}
+              className="hidden xl:flex shrink-0 items-center pr-2 cursor-pointer group"
+              title="Começar próxima aula agora"
+            >
+              <div className="rotate-[-4deg] group-hover:rotate-0 transition-transform rounded-xl bg-[#FDF6E3] border-2 border-amber-200/90 px-5 py-4 shadow-2xl shadow-black/40 text-center max-w-[195px]">
                 <div className="font-display font-extrabold text-lg text-[#1A1647] leading-tight">
                   Do Básico à Fluência!
                 </div>
                 <div className="mt-1.5 h-1 w-20 mx-auto rounded-full bg-rose-500/80" />
+                <div className="mt-2 text-[11px] font-bold text-indigo-700 inline-flex items-center gap-1">
+                  <span>Abrir {activeLevelObj.cefr}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </div>
               </div>
-            </div>
+            </button>
           </div>
         </section>
 
-        {/* XP & STREAKS MOTIVATION PANEL */}
+        {/* XP & STREAKS MOTIVATION PANEL (Amber/Violet Color Division) */}
         <section
           aria-label="XP e Sequência de Estudos"
-          className="rounded-2xl bg-[#15184B] border border-indigo-400/20 p-5 sm:p-6 shadow-xl"
+          className="rounded-2xl bg-white dark:bg-[#15184B] border border-slate-200 dark:border-indigo-400/20 border-t-4 border-t-amber-500 p-5 sm:p-6 shadow-md dark:shadow-xl"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             {/* Left: Streak Flame, 7-Day Consistency Calendar & Daily Check-in */}
-            <div className="lg:col-span-6 flex flex-col justify-between gap-4 lg:pr-6 lg:border-r lg:border-indigo-400/15">
+            <div className="lg:col-span-6 flex flex-col justify-between gap-4 lg:pr-6 lg:border-r lg:border-slate-200 dark:lg:border-indigo-400/15">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-600/25 shrink-0">
@@ -294,14 +349,14 @@ export function StudentDashboard() {
                   </div>
                   <div>
                     <div className="flex items-baseline gap-2">
-                      <span className="font-display font-extrabold text-2xl sm:text-3xl text-white tabular-nums leading-none">
+                      <span className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white tabular-nums leading-none">
                         {gamification.streakDays}
                       </span>
-                      <span className="text-sm font-semibold text-amber-300">
+                      <span className="text-sm font-semibold text-amber-600 dark:text-amber-300">
                         {gamification.streakDays === 1 ? 'dia seguido' : 'dias seguidos'}
                       </span>
                     </div>
-                    <div className="mt-1 text-xs text-indigo-200/85 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <div className="mt-1 text-xs text-slate-600 dark:text-indigo-200/85 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span>
                         {gamification.studiedToday
                           ? 'Sequência protegida hoje'
@@ -319,7 +374,7 @@ export function StudentDashboard() {
                   onClick={() => void handleDailyCheckIn()}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default ${
                     gamification.dailyCheckInClaimed
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/35'
+                      ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-400/35'
                       : 'bg-gradient-to-r from-amber-400 to-yellow-400 hover:brightness-105 text-[#140F33] shadow-md shadow-amber-500/20'
                   }`}
                 >
@@ -332,14 +387,14 @@ export function StudentDashboard() {
               </div>
 
               {checkInToast && (
-                <div className="text-xs font-medium text-emerald-300">{checkInToast}</div>
+                <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300">{checkInToast}</div>
               )}
 
               {/* Last 7 Days Consistency Tracker */}
               <div>
-                <div className="flex items-center justify-between text-xs text-indigo-300 mb-2.5">
-                  <span className="font-medium text-indigo-100">Consistência nos últimos 7 dias</span>
-                  <span className="tabular-nums">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-indigo-300 mb-2.5">
+                  <span className="font-semibold text-slate-800 dark:text-indigo-100">Consistência nos últimos 7 dias</span>
+                  <span className="tabular-nums font-medium">
                     {gamification.last7Days.filter((d) => d.active).length} / 7 dias ativos
                   </span>
                 </div>
@@ -350,20 +405,20 @@ export function StudentDashboard() {
                       title={`${day.weekdayShort} (${day.date}) · ${day.xpEarned} XP`}
                       className={`rounded-xl py-2 px-1 text-center border transition-colors ${
                         day.active
-                          ? 'bg-amber-500/15 border-amber-400/45 text-amber-200'
+                          ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-400/45 text-amber-800 dark:text-amber-200'
                           : day.isToday
-                            ? 'bg-violet-500/15 border-violet-400/45 text-white'
-                            : 'bg-[#10133C] border-indigo-400/15 text-indigo-300/70'
+                            ? 'bg-violet-50 dark:bg-violet-500/15 border-violet-300 dark:border-violet-400/45 text-violet-900 dark:text-white'
+                            : 'bg-slate-50 dark:bg-[#10133C] border-slate-200 dark:border-indigo-400/15 text-slate-500 dark:text-indigo-300/70'
                       }`}
                     >
                       <div className="text-[11px] font-semibold">{day.weekdayShort}</div>
                       <div className="mt-1.5 flex items-center justify-center">
                         {day.active ? (
-                          <Flame className="w-4 h-4 text-amber-400 fill-amber-400/45" />
+                          <Flame className="w-4 h-4 text-amber-500 dark:text-amber-400 fill-amber-400/45" />
                         ) : day.isToday ? (
-                          <Target className="w-4 h-4 text-violet-300" />
+                          <Target className="w-4 h-4 text-violet-600 dark:text-violet-300" />
                         ) : (
-                          <span className="w-4 h-4 rounded-full border border-indigo-400/30 inline-block" />
+                          <span className="w-4 h-4 rounded-full border border-slate-300 dark:border-indigo-400/30 inline-block" />
                         )}
                       </div>
                       <div className="mt-1 text-[10px] font-mono tabular-nums opacity-85">
@@ -384,14 +439,14 @@ export function StudentDashboard() {
                   </div>
                   <div>
                     <div className="flex items-baseline gap-2">
-                      <span className="font-display font-extrabold text-2xl sm:text-3xl text-white tabular-nums leading-none">
+                      <span className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white tabular-nums leading-none">
                         {gamification.xpPoints.toLocaleString('pt-BR')} XP
                       </span>
-                      <span className="text-xs font-semibold text-violet-300">
+                      <span className="text-xs font-bold text-violet-600 dark:text-violet-300">
                         Nível {gamification.xpLevel}
                       </span>
                     </div>
-                    <div className="mt-1 text-xs text-indigo-200/85 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <div className="mt-1 text-xs text-slate-600 dark:text-indigo-200/85 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span>{gamification.xpTitle}</span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">
@@ -402,8 +457,8 @@ export function StudentDashboard() {
                 </div>
 
                 <div className="text-right">
-                  <div className="text-xs text-indigo-300">Meta diária</div>
-                  <div className="font-display font-extrabold text-base text-emerald-300 tabular-nums">
+                  <div className="text-xs text-slate-500 dark:text-indigo-300">Meta diária</div>
+                  <div className="font-display font-extrabold text-base text-emerald-600 dark:text-emerald-300 tabular-nums">
                     {gamification.xpToday} / {gamification.dailyXpGoal} XP
                   </div>
                 </div>
@@ -413,14 +468,14 @@ export function StudentDashboard() {
               <div className="space-y-3">
                 <div>
                   <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="text-indigo-200 font-medium">
+                    <span className="text-slate-600 dark:text-indigo-200 font-medium">
                       Evolução do Nível {gamification.xpLevel}
                     </span>
-                    <span className="font-mono font-semibold text-white tabular-nums">
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
                       {gamification.xpIntoLevel} / {gamification.xpForNextLevel} XP ({gamification.xpProgressPct}%)
                     </span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-[#24296E] overflow-hidden">
+                  <div className="h-2.5 rounded-full bg-slate-200 dark:bg-[#24296E] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 transition-all duration-500"
                       style={{ width: `${Math.max(gamification.xpProgressPct, gamification.xpPoints > 0 ? 4 : 0)}%` }}
@@ -430,30 +485,47 @@ export function StudentDashboard() {
 
                 <div>
                   <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="text-indigo-200 font-medium">XP ganho hoje</span>
-                    <span className="font-mono font-semibold text-emerald-300 tabular-nums">
+                    <span className="text-slate-600 dark:text-indigo-200 font-medium">XP ganho hoje</span>
+                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-300 tabular-nums">
                       {dailyXpPct}% da meta diária
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-[#24296E] overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-200 dark:bg-[#24296E] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 transition-all duration-500"
                       style={{ width: `${Math.max(dailyXpPct, gamification.xpToday > 0 ? 6 : 0)}%` }}
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Clean unboxed XP earning guide */}
-              <div className="pt-2 border-t border-indigo-400/15 text-[11px] text-indigo-300/90 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-                <span className="font-semibold text-indigo-100">Como ganhar XP:</span>
+              <div className="pt-2 border-t border-slate-200 dark:border-indigo-400/15 text-[11px] text-slate-600 dark:text-indigo-300/90 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+                <span className="font-semibold text-slate-800 dark:text-indigo-100">Como ganhar XP:</span>
                 <span>Check-in +25 XP</span>
                 <span aria-hidden="true">·</span>
-                <span>Flashcards +10 XP</span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/labs/vocabulary')}
+                  className="hover:text-violet-600 dark:hover:text-white underline decoration-dotted cursor-pointer"
+                >
+                  Flashcards +10 XP
+                </button>
                 <span aria-hidden="true">·</span>
-                <span>Aula concluída +80 XP</span>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/lesson/${nextLessonInLevel.id}`)}
+                  className="hover:text-violet-600 dark:hover:text-white underline decoration-dotted cursor-pointer"
+                >
+                  Aula concluída +80 XP
+                </button>
                 <span aria-hidden="true">·</span>
-                <span>Prova final +250 XP</span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/exams')}
+                  className="hover:text-violet-600 dark:hover:text-white underline decoration-dotted cursor-pointer"
+                >
+                  Prova final +250 XP
+                </button>
               </div>
             </div>
           </div>
@@ -465,37 +537,50 @@ export function StudentDashboard() {
           <div className="xl:col-span-8 space-y-5 min-w-0">
             {/* CEFR LEVEL SELECTOR STRIP */}
             <div>
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <h2 className="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                   <span>Escolha o seu nível (CEFR)</span>
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${activeMeta.softBadge}`}>
+                    {activeLevelObj.cefr} ativo
+                  </span>
                 </h2>
-                <span className="text-xs text-indigo-300/85 tabular-nums">
-                  6 níveis • 360 aulas principais
-                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/course/english-master-journey?level=${activeLevelObj.cefr}`)}
+                  className="text-xs font-semibold text-violet-600 dark:text-cyan-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Abrir grade completa do {activeLevelObj.cefr}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
                 {NORMALIZED_CEFR_LEVELS.map((lvl) => {
                   const m = CEFR_META[lvl.cefr] || CEFR_META.A1;
                   const isSelected = selectedCefr === lvl.cefr;
-                  const unlocked = profile.unlockedLevels.includes(lvl.cefr as any) || profile.role === 'admin';
+                  const levelCustomCount = customLessons.filter(
+                    (c) => (c.category || 'main_journey') === 'main_journey' && c.cefr === lvl.cefr
+                  ).length;
+                  const totalLvl = lvl.totalLessons + levelCustomCount;
+                  const hasFreeSample = lvl.cefr === 'A1';
                   return (
                     <button
                       key={lvl.id}
                       type="button"
-                      onClick={() => setSelectedCefr(lvl.cefr)}
+                      onClick={() => handleSelectLevel(lvl.cefr)}
+                      onDoubleClick={() => navigate(`/course/english-master-journey?level=${lvl.cefr}`)}
                       className={`relative rounded-xl px-3 py-2.5 text-left border transition-all cursor-pointer bg-gradient-to-br ${m.tabBg} ${
                         isSelected
                           ? `${m.tabBorder} ${m.activeGlow} -translate-y-0.5`
-                          : 'border-white/15 opacity-85 hover:opacity-100'
+                          : 'border-white/20 opacity-90 hover:opacity-100 hover:-translate-y-0.5'
                       }`}
                     >
                       {isSelected ? (
                         <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-400 text-[#0B0D2C] flex items-center justify-center shadow">
                           <Check className="w-3 h-3 stroke-[3]" />
                         </span>
-                      ) : !unlocked ? (
-                        <Lock className="w-3 h-3 text-white/70 absolute top-2 right-2" />
+                      ) : !hasFullAccess && !hasFreeSample ? (
+                        <Lock className="w-3 h-3 text-white/80 absolute top-2 right-2" />
                       ) : null}
 
                       <div className="flex items-center gap-2">
@@ -507,27 +592,42 @@ export function StudentDashboard() {
                           <div className="text-[11px] text-white/90 truncate mt-0.5">{m.shortName}</div>
                         </div>
                       </div>
+                      <div className="mt-1.5 text-[10px] font-semibold text-white/85 flex items-center justify-between">
+                        <span>{totalLvl} aulas</span>
+                        {!hasFullAccess && hasFreeSample && (
+                          <span className="px-1 py-0.2 rounded bg-white/20 text-white text-[9px] font-bold">
+                            GRÁTIS
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* SELECTED LEVEL SPOTLIGHT CARD */}
-            <div className="rounded-2xl bg-[#15184B] border border-indigo-400/20 p-4 sm:p-5 shadow-xl">
+            {/* SELECTED LEVEL SPOTLIGHT CARD (Color-coded by Active CEFR Level) */}
+            <div
+              className={`rounded-2xl bg-white dark:bg-[#15184B] border border-slate-200 dark:border-indigo-400/20 border-t-4 ${activeMeta.topBorder} p-4 sm:p-5 shadow-md dark:shadow-xl`}
+            >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                 {/* Left Visual Thumbnail with Play Overlay */}
                 <button
                   type="button"
                   onClick={() => navigate(`/lesson/${nextLessonInLevel.id}`)}
-                  className="lg:col-span-4 relative rounded-xl overflow-hidden border border-white/15 group cursor-pointer min-h-[168px]"
+                  className="lg:col-span-4 relative rounded-xl overflow-hidden border border-slate-200 dark:border-white/15 group cursor-pointer min-h-[168px]"
                   aria-label={`Iniciar próxima aula do nível ${activeLevelObj.cefr}`}
                 >
                   <LevelSpotlightArtwork
                     cefr={activeLevelObj.cefr}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D2C]/70 via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D2C]/80 via-transparent to-transparent" />
+                  <div className="absolute bottom-3 left-3 text-left">
+                    <span className="inline-block px-2 py-0.5 rounded bg-black/50 backdrop-blur-sm text-[10px] font-bold text-white">
+                      Aula {nextLessonInLevel.lessonNumber} • Ir direto
+                    </span>
+                  </div>
                   <span className="absolute bottom-3 right-3 w-11 h-11 rounded-full bg-violet-600 group-hover:bg-violet-500 text-white flex items-center justify-center shadow-lg shadow-violet-900/60 border-2 border-white/80 transition-transform group-hover:scale-110">
                     <Play className="w-5 h-5 fill-current ml-0.5" />
                   </span>
@@ -536,19 +636,21 @@ export function StudentDashboard() {
                 {/* Center Level Info & Progress Bar */}
                 <div className="lg:col-span-4 flex flex-col justify-between">
                   <div>
-                    <h3 className="font-display font-extrabold text-xl sm:text-2xl text-white">
+                    <h3 className="font-display font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white">
                       Nível <span className={activeMeta.titleAccent}>{activeLevelObj.cefr}</span> – {activeMeta.shortName}
                     </h3>
-                    <p className="mt-1.5 text-xs sm:text-[13px] text-indigo-100/80 leading-relaxed line-clamp-3">
+                    <p className="mt-1.5 text-xs sm:text-[13px] text-slate-600 dark:text-indigo-100/80 leading-relaxed line-clamp-3">
                       {activeLevelObj.description}
                     </p>
 
                     <div className="mt-4">
                       <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="text-indigo-200 font-medium">Seu progresso no {activeLevelObj.cefr}</span>
-                        <span className="font-bold text-white tabular-nums">{activeLevelPct}%</span>
+                        <span className="text-slate-600 dark:text-indigo-200 font-medium">
+                          Seu progresso no {activeLevelObj.cefr}
+                        </span>
+                        <span className="font-bold text-slate-900 dark:text-white tabular-nums">{activeLevelPct}%</span>
                       </div>
-                      <div className="h-2.5 rounded-full bg-[#24296E] overflow-hidden">
+                      <div className="h-2.5 rounded-full bg-slate-200 dark:bg-[#24296E] overflow-hidden">
                         <div
                           className={`h-full rounded-full bg-gradient-to-r ${activeMeta.barColor} transition-all duration-500`}
                           style={{ width: `${Math.max(activeLevelPct, doneInActiveLevel > 0 ? 4 : 0)}%` }}
@@ -557,70 +659,124 @@ export function StudentDashboard() {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => navigate(`/lesson/${nextLessonInLevel.id}`)}
-                      className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-[#062115] font-display font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/25 transition-all cursor-pointer whitespace-nowrap"
+                      className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-[#062115] font-display font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/25 transition-all cursor-pointer whitespace-nowrap"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>{doneInActiveLevel > 0 ? 'Continuar meu curso' : `Iniciar Nível ${activeLevelObj.cefr}`}</span>
+                      <span>
+                        {doneInActiveLevel > 0 ? 'Continuar meu curso' : `Abrir Nível ${activeLevelObj.cefr}`}
+                      </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => navigate(`/course/english-master-journey?level=${activeLevelObj.cefr}`)}
-                      className="px-3.5 py-2.5 rounded-xl bg-[#202568] hover:bg-[#2A3180] border border-indigo-400/30 text-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#202568] hover:bg-violet-100 dark:hover:bg-[#2A3180] border border-slate-200 dark:border-indigo-400/30 text-slate-800 dark:text-indigo-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Calendar className="w-3.5 h-3.5 text-cyan-300" />
+                      <Calendar className="w-3.5 h-3.5 text-violet-600 dark:text-cyan-300" />
                       <span>Ver 10 Módulos</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Right Checklist Box — O que você vai aprender */}
-                <div className="lg:col-span-4 rounded-xl bg-[#101340] border border-indigo-400/20 p-3.5 flex flex-col justify-between">
+                {/* Right Checklist Box — Clickable Modules jumping straight to lessons */}
+                <div className="lg:col-span-4 rounded-xl bg-slate-50 dark:bg-[#101340] border border-slate-200 dark:border-indigo-400/20 p-3.5 flex flex-col justify-between">
                   <div>
-                    <div className="text-xs font-bold text-white mb-2.5">
-                      O que você vai aprender no {activeLevelObj.cefr}:
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">
+                        Módulos do {activeLevelObj.cefr} (clique para abrir):
+                      </span>
                     </div>
-                    <ul className="space-y-1.5">
-                      {activeLevelObj.modules.slice(0, 6).map((mod) => (
-                        <li key={mod.id} className="flex items-start gap-2 text-[12px] text-indigo-100/90">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                          <span className="line-clamp-1">{mod.title}</span>
-                        </li>
-                      ))}
+                    <ul className="space-y-1">
+                      {activeLevelObj.modules.slice(0, 6).map((mod) => {
+                        const firstModLesson = mod.lessons[0];
+                        return (
+                          <li key={mod.id}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                firstModLesson
+                                  ? navigate(`/lesson/${firstModLesson.id}`)
+                                  : navigate(`/course/english-master-journey?level=${activeLevelObj.cefr}`)
+                              }
+                              className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-white dark:hover:bg-indigo-500/20 text-left text-[12px] text-slate-700 dark:text-indigo-100/90 hover:text-violet-700 dark:hover:text-white transition-colors group cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0" />
+                                <span className="truncate font-medium">{mod.title}</span>
+                              </span>
+                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-indigo-300 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
-                  {!isSelectedUnlocked && (
-                    <div className="mt-2.5 pt-2 border-t border-indigo-400/15 text-[11px] text-amber-300 flex items-center gap-1.5">
-                      <Lock className="w-3 h-3 shrink-0" />
-                      <span>Faça o Placement Test ou conclua o nível anterior</span>
-                    </div>
-                  )}
+
+                  <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-indigo-400/15 flex items-center justify-between gap-2 text-[11px]">
+                    {hasFullAccess ? (
+                      <span className="text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" />
+                        Acesso total liberado
+                      </span>
+                    ) : freeCountInLevel > 0 ? (
+                      <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                        {freeCountInLevel} aulas grátis + {activeLevelLessons.length - freeCountInLevel} assinante
+                      </span>
+                    ) : (
+                      <span className="text-amber-700 dark:text-amber-300 font-semibold flex items-center gap-1">
+                        <Lock className="w-3 h-3 shrink-0" />
+                        Prévia disponível • Libera ao assinar
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/course/english-master-journey?level=${activeLevelObj.cefr}`)}
+                      className="font-bold text-violet-600 dark:text-cyan-300 hover:underline cursor-pointer shrink-0"
+                    >
+                      Ver todos →
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* HORIZONTAL LESSON CARDS CAROUSEL */}
-            <div className="rounded-2xl bg-[#15184B] border border-indigo-400/20 p-4 sm:p-5 shadow-xl">
-              <div className="flex items-center justify-between gap-3 mb-3.5">
+            {/* HORIZONTAL LESSON CARDS CAROUSEL — Every Lesson Clickable Directly */}
+            <div
+              ref={lessonsSectionRef}
+              className={`rounded-2xl bg-white dark:bg-[#15184B] border border-slate-200 dark:border-indigo-400/20 border-t-4 ${activeMeta.topBorder} p-4 sm:p-5 shadow-md dark:shadow-xl`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
                 <div className="flex items-center gap-2.5">
-                  <BookOpen className="w-5 h-5 text-violet-400" />
-                  <h3 className="font-display font-bold text-base sm:text-lg text-white">
+                  <BookOpen className={`w-5 h-5 ${activeMeta.iconColor}`} />
+                  <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
                     Aulas do Nível {activeLevelObj.cefr}
                   </h3>
+                  {!hasFullAccess && freeCountInLevel > 0 && (
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-400/35">
+                      {freeCountInLevel} GRÁTIS
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-indigo-200/90 tabular-nums">
+                  <span className="text-xs text-slate-500 dark:text-indigo-200/90 tabular-nums font-medium">
                     Total: {activeLevelLessons.length} aulas
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/course/english-master-journey?level=${activeLevelObj.cefr}`)}
+                    className="text-xs font-bold text-violet-600 dark:text-cyan-300 hover:underline cursor-pointer"
+                  >
+                    Ver todas →
+                  </button>
                   <div className="hidden sm:flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => scrollCarousel(-1)}
-                      className="w-7 h-7 rounded-lg bg-[#212668] hover:bg-violet-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-[#212668] hover:bg-violet-600 hover:text-white text-slate-700 dark:text-white flex items-center justify-center transition-colors cursor-pointer"
                       aria-label="Rolar aulas para esquerda"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -628,7 +784,7 @@ export function StudentDashboard() {
                     <button
                       type="button"
                       onClick={() => scrollCarousel(1)}
-                      className="w-7 h-7 rounded-lg bg-[#212668] hover:bg-violet-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-[#212668] hover:bg-violet-600 hover:text-white text-slate-700 dark:text-white flex items-center justify-center transition-colors cursor-pointer"
                       aria-label="Rolar aulas para direita"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -641,7 +797,7 @@ export function StudentDashboard() {
                 ref={carouselRef}
                 className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1 snap-x snap-mandatory"
               >
-                {activeLevelLessons.slice(0, 18).map((lesson, idx) => {
+                {activeLevelLessons.slice(0, 24).map((lesson, idx) => {
                   const isDone = completedLessonIds.has(lesson.id);
                   const isFree = isLessonFreeTrial(lesson);
                   const unlocked = hasFullAccess || isFree;
@@ -649,8 +805,8 @@ export function StudentDashboard() {
                     <button
                       key={lesson.id}
                       type="button"
-                      onClick={() => (unlocked ? navigate(`/lesson/${lesson.id}`) : void startDirectCheckout())}
-                      className="w-[172px] shrink-0 snap-start rounded-xl overflow-hidden bg-white text-left shadow-lg hover:-translate-y-1 transition-all group cursor-pointer flex flex-col border border-white/20"
+                      onClick={() => navigate(`/lesson/${lesson.id}`)}
+                      className="w-[178px] shrink-0 snap-start rounded-xl overflow-hidden bg-slate-50 dark:bg-white text-left shadow-md hover:shadow-xl hover:-translate-y-1 transition-all group cursor-pointer flex flex-col border border-slate-200 dark:border-white/20"
                     >
                       <div className="relative h-[96px] w-full overflow-hidden bg-[#1D215E]">
                         <LessonThumbnailArt
@@ -658,7 +814,7 @@ export function StudentDashboard() {
                           cefr={lesson.cefr}
                           title={lesson.title}
                           className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${
-                            unlocked ? '' : 'opacity-65'
+                            unlocked ? '' : 'opacity-75'
                           }`}
                         />
                         {isFree && !hasFullAccess && (
@@ -669,7 +825,7 @@ export function StudentDashboard() {
                         {!unlocked && (
                           <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-amber-400 text-[#140D33] text-[9px] font-extrabold shadow inline-flex items-center gap-0.5">
                             <Lock className="w-2.5 h-2.5" />
-                            ASSINAR
+                            ASSINANTE
                           </span>
                         )}
                         {isDone ? (
@@ -681,17 +837,20 @@ export function StudentDashboard() {
                             <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                           </span>
                         ) : (
-                          <span className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-[#140D33]/90 text-amber-300 flex items-center justify-center shadow border border-amber-400/60">
+                          <span className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-[#140D33]/90 text-amber-300 flex items-center justify-center shadow border border-amber-400/60 group-hover:scale-110 transition-transform">
                             <Lock className="w-3.5 h-3.5" />
                           </span>
                         )}
                       </div>
                       <div className="p-2.5 flex-1 flex flex-col justify-between bg-white">
                         <div>
-                          <div className="text-[11px] font-bold text-indigo-600">
-                            Aula {lesson.lessonNumber}
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-indigo-600">
+                              Aula {lesson.lessonNumber}
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-400">{lesson.cefr}</span>
                           </div>
-                          <div className="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2 mt-0.5">
+                          <div className="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2 mt-0.5 group-hover:text-violet-700 transition-colors">
                             {lesson.title}
                           </div>
                         </div>
@@ -702,17 +861,22 @@ export function StudentDashboard() {
                     </button>
                   );
                 })}
-                {/* View all 60 lessons tile */}
+
+                {/* View all lessons tile */}
                 <button
                   type="button"
                   onClick={() => navigate(`/course/english-master-journey?level=${activeLevelObj.cefr}`)}
-                  className="w-[160px] shrink-0 snap-start rounded-xl bg-[#20266A] hover:bg-violet-600/35 border border-indigo-400/30 p-4 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer"
+                  className="w-[164px] shrink-0 snap-start rounded-xl bg-slate-100 dark:bg-[#20266A] hover:bg-violet-600 border border-slate-200 dark:border-indigo-400/30 p-4 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer group"
                 >
-                  <div className="w-10 h-10 rounded-full bg-violet-600/30 flex items-center justify-center text-amber-300">
+                  <div className="w-10 h-10 rounded-full bg-violet-600/15 dark:bg-violet-600/30 group-hover:bg-white/20 flex items-center justify-center text-violet-600 dark:text-amber-300 group-hover:text-white">
                     <ChevronRight className="w-5 h-5" />
                   </div>
-                  <div className="font-display font-bold text-sm text-white">Ver todas as 60 aulas</div>
-                  <div className="text-[11px] text-indigo-300">10 módulos completos</div>
+                  <div className="font-display font-bold text-sm text-slate-900 dark:text-white group-hover:text-white">
+                    Ver todas as {activeLevelLessons.length} aulas
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-indigo-300 group-hover:text-violet-100">
+                    10 módulos completos
+                  </div>
                 </button>
               </div>
             </div>
@@ -720,9 +884,18 @@ export function StudentDashboard() {
 
           {/* RIGHT STATUS & PRACTICE RAIL (4 cols) */}
           <div className="xl:col-span-4 space-y-5">
-            {/* 1. Meu Progresso Geral — Circular Donut Ring */}
-            <div className="rounded-2xl bg-[#15184B] border border-indigo-400/20 p-5 shadow-xl">
-              <h3 className="font-display font-bold text-base text-white mb-4">Meu Progresso Geral</h3>
+            {/* 1. Meu Progresso Geral — Emerald/Cyan Division */}
+            <div className="rounded-2xl bg-white dark:bg-[#15184B] border border-slate-200 dark:border-indigo-400/20 border-t-4 border-t-emerald-500 p-5 shadow-md dark:shadow-xl">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">Meu Progresso Geral</h3>
+                <button
+                  type="button"
+                  onClick={() => navigate('/courses')}
+                  className="text-xs font-semibold text-emerald-600 dark:text-emerald-300 hover:underline cursor-pointer"
+                >
+                  Cursos →
+                </button>
+              </div>
               <div className="flex items-center gap-5">
                 <div className="relative w-[104px] h-[104px] shrink-0">
                   <svg className="w-full h-full -rotate-90" viewBox="0 0 104 104">
@@ -731,7 +904,7 @@ export function StudentDashboard() {
                       cy="52"
                       r={ringRadius}
                       fill="none"
-                      stroke="#2B317A"
+                      className="stroke-slate-200 dark:stroke-[#2B317A]"
                       strokeWidth="10"
                     />
                     <circle
@@ -747,51 +920,51 @@ export function StudentDashboard() {
                     />
                     <defs>
                       <linearGradient id="progressRingGrad" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stopColor="#34D399" />
-                        <stop offset="100%" stopColor="#38BDF8" />
+                        <stop offset="0%" stopColor="#10B981" />
+                        <stop offset="100%" stopColor="#0EA5E9" />
                       </linearGradient>
                     </defs>
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="font-display font-extrabold text-2xl text-white tabular-nums">
+                    <span className="font-display font-extrabold text-2xl text-slate-900 dark:text-white tabular-nums">
                       {overallPct}%
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-2 text-xs flex-1 min-w-0">
-                  <div className="flex items-center gap-2 text-indigo-100">
-                    <GraduationCap className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span className="text-indigo-300">Nível atual:</span>
-                    <span className="font-bold text-white">{profile.currentLevel}</span>
+                  <div className="flex items-center gap-2 text-slate-700 dark:text-indigo-100">
+                    <GraduationCap className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                    <span className="text-slate-500 dark:text-indigo-300">Nível atual:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{profile.currentLevel}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-indigo-100">
-                    <BookOpen className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-                    <span className="text-indigo-300">Concluídas:</span>
-                    <span className="font-bold text-white tabular-nums">{totalCompleted} / 360</span>
+                  <div className="flex items-center gap-2 text-slate-700 dark:text-indigo-100">
+                    <BookOpen className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+                    <span className="text-slate-500 dark:text-indigo-300">Concluídas:</span>
+                    <span className="font-bold text-slate-900 dark:text-white tabular-nums">{totalCompleted} / 360</span>
                   </div>
-                  <div className="flex items-center gap-2 text-indigo-100">
-                    <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span className="text-indigo-300">Estudo:</span>
-                    <span className="font-bold text-white tabular-nums">{studyTimeText}</span>
+                  <div className="flex items-center gap-2 text-slate-700 dark:text-indigo-100">
+                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300 shrink-0" />
+                    <span className="text-slate-500 dark:text-indigo-300">Estudo:</span>
+                    <span className="font-bold text-slate-900 dark:text-white tabular-nums">{studyTimeText}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-indigo-100">
-                    <Flame className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span className="text-indigo-300">Sequência:</span>
-                    <span className="font-bold text-white tabular-nums">{profile.streakDays} dias</span>
+                  <div className="flex items-center gap-2 text-slate-700 dark:text-indigo-100">
+                    <Flame className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span className="text-slate-500 dark:text-indigo-300">Sequência:</span>
+                    <span className="font-bold text-slate-900 dark:text-white tabular-nums">{profile.streakDays} dias</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* 2. Minhas Conquistas — Vibrant Shield Medals */}
-            <div className="rounded-2xl bg-[#15184B] border border-indigo-400/20 p-5 shadow-xl">
+            {/* 2. Minhas Conquistas — Amber Division */}
+            <div className="rounded-2xl bg-white dark:bg-[#15184B] border border-slate-200 dark:border-indigo-400/20 border-t-4 border-t-amber-500 p-5 shadow-md dark:shadow-xl">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-display font-bold text-base text-white">Minhas Conquistas</h3>
+                <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">Minhas Conquistas</h3>
                 <button
                   type="button"
                   onClick={() => setShowAllAchievements((v) => !v)}
-                  className="text-xs font-semibold text-indigo-300 hover:text-white transition-colors cursor-pointer"
+                  className="text-xs font-semibold text-amber-600 dark:text-amber-300 hover:underline transition-colors cursor-pointer"
                 >
                   {showAllAchievements ? 'Compactar' : 'Ver todas >'}
                 </button>
@@ -801,105 +974,112 @@ export function StudentDashboard() {
                 {topMedals.map((medal) => {
                   const Icon = medal.icon;
                   return (
-                    <div key={medal.label} className="flex flex-col items-center">
+                    <button
+                      key={medal.label}
+                      type="button"
+                      onClick={() => setShowAllAchievements((v) => !v)}
+                      className="flex flex-col items-center cursor-pointer group"
+                    >
                       <div
-                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${medal.bg} p-[2px] shadow-lg ${
+                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${medal.bg} p-[2px] shadow-md group-hover:scale-105 transition-transform ${
                           medal.unlocked ? 'opacity-100' : 'opacity-45 grayscale-[45%]'
                         }`}
                       >
-                        <div className="w-full h-full rounded-[14px] bg-[#16194E]/35 flex items-center justify-center">
+                        <div className="w-full h-full rounded-[14px] bg-black/20 flex items-center justify-center">
                           <Icon className="w-6 h-6 text-white drop-shadow" />
                         </div>
                       </div>
-                      <span className="mt-1.5 text-[11px] font-semibold text-indigo-100 truncate w-full">
+                      <span className="mt-1.5 text-[11px] font-semibold text-slate-700 dark:text-indigo-100 truncate w-full">
                         {medal.label}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
 
               {showAllAchievements && (
-                <div className="mt-4 pt-3.5 border-t border-indigo-400/15 space-y-2 max-h-48 overflow-y-auto pr-1">
+                <div className="mt-4 pt-3.5 border-t border-slate-200 dark:border-indigo-400/15 space-y-2 max-h-48 overflow-y-auto pr-1">
                   {achievements.map((ach) => (
                     <div
                       key={ach.id}
                       className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs border ${
                         ach.unlocked
-                          ? 'bg-violet-600/20 border-violet-400/40 text-white'
-                          : 'bg-[#0F123A] border-indigo-400/15 text-indigo-300/75'
+                          ? 'bg-violet-50 dark:bg-violet-600/20 border-violet-300 dark:border-violet-400/40 text-violet-950 dark:text-white'
+                          : 'bg-slate-50 dark:bg-[#0F123A] border-slate-200 dark:border-indigo-400/15 text-slate-500 dark:text-indigo-300/75'
                       }`}
                     >
                       <span className="truncate font-medium">{ach.title}</span>
-                      <span className="font-mono text-[11px] text-amber-300 shrink-0">+{ach.xpReward} XP</span>
+                      <span className="font-mono text-[11px] text-amber-600 dark:text-amber-300 font-bold shrink-0">
+                        +{ach.xpReward} XP
+                      </span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* 3. Pratique Agora — 2x2 Vibrant Colored Tiles */}
-            <div className="rounded-2xl bg-[#15184B] border border-indigo-400/20 p-5 shadow-xl">
-              <h3 className="font-display font-bold text-base text-white mb-3.5">Pratique Agora</h3>
+            {/* 3. Pratique Agora — Violet Division */}
+            <div className="rounded-2xl bg-white dark:bg-[#15184B] border border-slate-200 dark:border-indigo-400/20 border-t-4 border-t-violet-500 p-5 shadow-md dark:shadow-xl">
+              <h3 className="font-display font-bold text-base text-slate-900 dark:text-white mb-3.5">Pratique Agora</h3>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => navigate('/labs/speaking')}
-                  className="rounded-xl p-3.5 text-left bg-gradient-to-br from-emerald-500 to-green-600 hover:brightness-110 transition-all shadow-lg shadow-emerald-900/40 cursor-pointer"
+                  className="rounded-xl p-3.5 text-left bg-gradient-to-br from-emerald-500 to-green-600 hover:brightness-110 transition-all shadow-md shadow-emerald-900/25 cursor-pointer"
                 >
                   <div className="flex items-center gap-2 text-white">
                     <Mic className="w-5 h-5 shrink-0" />
                     <span className="font-display font-bold text-sm leading-tight">Speaking Lab</span>
                   </div>
-                  <div className="mt-1.5 text-[11px] text-emerald-50/90">Pratique sua pronúncia</div>
+                  <div className="mt-1.5 text-[11px] text-emerald-50/95">Pratique sua pronúncia</div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => navigate('/labs/listening')}
-                  className="rounded-xl p-3.5 text-left bg-gradient-to-br from-blue-500 to-indigo-600 hover:brightness-110 transition-all shadow-lg shadow-blue-900/40 cursor-pointer"
+                  className="rounded-xl p-3.5 text-left bg-gradient-to-br from-blue-500 to-indigo-600 hover:brightness-110 transition-all shadow-md shadow-blue-900/25 cursor-pointer"
                 >
                   <div className="flex items-center gap-2 text-white">
                     <Headphones className="w-5 h-5 shrink-0" />
                     <span className="font-display font-bold text-sm leading-tight">Listening</span>
                   </div>
-                  <div className="mt-1.5 text-[11px] text-blue-50/90">Áudios e gramática</div>
+                  <div className="mt-1.5 text-[11px] text-blue-50/95">Áudios e gramática</div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => navigate('/exams')}
-                  className="rounded-xl p-3.5 text-left bg-gradient-to-br from-violet-600 to-purple-700 hover:brightness-110 transition-all shadow-lg shadow-violet-900/40 cursor-pointer"
+                  className="rounded-xl p-3.5 text-left bg-gradient-to-br from-violet-600 to-purple-700 hover:brightness-110 transition-all shadow-md shadow-violet-900/25 cursor-pointer"
                 >
                   <div className="flex items-center gap-2 text-white">
                     <Gamepad2 className="w-5 h-5 shrink-0" />
                     <span className="font-display font-bold text-sm leading-tight">Quizzes</span>
                   </div>
-                  <div className="mt-1.5 text-[11px] text-violet-100/90">Teste seu conhecimento</div>
+                  <div className="mt-1.5 text-[11px] text-violet-100/95">Teste seu conhecimento</div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => navigate('/labs/vocabulary')}
-                  className="rounded-xl p-3.5 text-left bg-gradient-to-br from-amber-500 to-orange-600 hover:brightness-110 transition-all shadow-lg shadow-orange-900/40 cursor-pointer"
+                  className="rounded-xl p-3.5 text-left bg-gradient-to-br from-amber-500 to-orange-600 hover:brightness-110 transition-all shadow-md shadow-orange-900/25 cursor-pointer"
                 >
                   <div className="flex items-center gap-2 text-white">
                     <Layers className="w-5 h-5 shrink-0" />
                     <span className="font-display font-bold text-sm leading-tight">Flashcards</span>
                   </div>
-                  <div className="mt-1.5 text-[11px] text-amber-50/90">Revisão espaçada SRS</div>
+                  <div className="mt-1.5 text-[11px] text-amber-50/95">Revisão espaçada SRS</div>
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        {/* BOTTOM 4-TILE GRADIENT STRIP — Matching Mockup */}
+        {/* BOTTOM 4-TILE GRADIENT STRIP */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
           <button
             type="button"
             onClick={() => navigate('/exams')}
-            className="rounded-2xl px-5 py-4 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:brightness-110 text-left flex items-center gap-3.5 shadow-lg shadow-purple-900/35 transition-all cursor-pointer"
+            className="rounded-2xl px-5 py-4 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:brightness-110 text-left flex items-center gap-3.5 shadow-lg shadow-purple-900/25 transition-all cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <Target className="w-6 h-6 text-white" />
@@ -915,7 +1095,7 @@ export function StudentDashboard() {
           <button
             type="button"
             onClick={() => navigate('/exams')}
-            className="rounded-2xl px-5 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-left flex items-center gap-3.5 shadow-lg shadow-blue-900/35 transition-all cursor-pointer"
+            className="rounded-2xl px-5 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-110 text-left flex items-center gap-3.5 shadow-lg shadow-blue-900/25 transition-all cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <SignalBarsIcon level={5} className="w-6 h-6 text-white" />
@@ -929,7 +1109,7 @@ export function StudentDashboard() {
           <button
             type="button"
             onClick={() => navigate('/certificates')}
-            className="rounded-2xl px-5 py-4 bg-gradient-to-r from-orange-500 to-red-600 hover:brightness-110 text-left flex items-center gap-3.5 shadow-lg shadow-orange-900/35 transition-all cursor-pointer"
+            className="rounded-2xl px-5 py-4 bg-gradient-to-r from-orange-500 to-red-600 hover:brightness-110 text-left flex items-center gap-3.5 shadow-lg shadow-orange-900/25 transition-all cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <Award className="w-6 h-6 text-white" />
@@ -943,7 +1123,7 @@ export function StudentDashboard() {
           <button
             type="button"
             onClick={() => navigate('/courses')}
-            className="rounded-2xl px-5 py-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-left flex items-center gap-3.5 shadow-lg shadow-emerald-900/35 transition-all cursor-pointer"
+            className="rounded-2xl px-5 py-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-left flex items-center gap-3.5 shadow-lg shadow-emerald-900/25 transition-all cursor-pointer"
           >
             <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <Compass className="w-6 h-6 text-white" />

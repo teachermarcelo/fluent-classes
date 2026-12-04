@@ -88,8 +88,8 @@ export function AiAssistantPage() {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Left Controls */}
         <div className="space-y-4">
-          <div className="rounded-3xl bg-[#0D1429] border border-slate-800 p-5 space-y-3">
-            <div className="text-xs font-mono uppercase text-cyan-400">MODO DE ESTUDO</div>
+          <div className="rounded-3xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 border-t-4 border-t-cyan-500 p-5 space-y-3 shadow-md dark:shadow-xl">
+            <div className="text-xs font-mono font-bold uppercase text-cyan-700 dark:text-cyan-400">MODO DE ESTUDO</div>
             <div className="space-y-2">
               {QUICK_MODES.map((m) => (
                 <button
@@ -101,8 +101,8 @@ export function AiAssistantPage() {
                   }}
                   className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                     mode === m.id
-                      ? 'bg-violet-600/20 border-violet-500 text-white'
-                      : 'bg-[#070B19] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-violet-600 border-violet-500 text-white shadow'
+                      : 'bg-slate-50 dark:bg-[#0B0F30] border-slate-200 dark:border-indigo-400/20 text-slate-700 dark:text-indigo-100 hover:border-violet-400'
                   }`}
                 >
                   {m.label}
@@ -111,39 +111,39 @@ export function AiAssistantPage() {
             </div>
           </div>
 
-          <div className="rounded-3xl bg-[#0D1429] border border-slate-800 p-5 space-y-2">
+          <div className="rounded-3xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 border-t-4 border-t-violet-500 p-5 space-y-2 shadow-md dark:shadow-xl">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">Consultas Hoje</span>
-              <span className="font-mono text-cyan-300 tabular-nums">
+              <span className="text-slate-600 dark:text-indigo-200 font-medium">Consultas Hoje</span>
+              <span className="font-mono font-bold text-cyan-700 dark:text-cyan-300 tabular-nums">
                 {usageToday} / {dailyLimit}
               </span>
             </div>
-            <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-2 rounded-full bg-slate-200 dark:bg-[#24296E] overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400"
                 style={{ width: `${Math.min(100, Math.round((usageToday / Math.max(1, dailyLimit)) * 100))}%` }}
               />
             </div>
-            <p className="text-[11px] text-slate-500 pt-1">
-              Limite diário configurável pela administração. Conversação por voz em tempo real não incluída nesta versão.
+            <p className="text-[11px] text-slate-500 dark:text-indigo-300/75 pt-1">
+              Limite diário configurável pela administração.
             </p>
           </div>
         </div>
 
         {/* Chat Area */}
-        <div className="lg:col-span-3 rounded-3xl bg-[#0D1429] border border-slate-800 flex flex-col h-[600px]">
+        <div className="lg:col-span-3 rounded-3xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 border-t-4 border-t-violet-500 flex flex-col h-[600px] shadow-md dark:shadow-xl">
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.sender === 'student' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed ${
                     m.sender === 'student'
-                      ? 'bg-violet-600 text-white'
-                      : 'bg-[#070B19] border border-slate-800 text-slate-200'
+                      ? 'bg-violet-600 text-white shadow'
+                      : 'bg-slate-50 dark:bg-[#0B0F30] border border-slate-200 dark:border-indigo-400/20 text-slate-800 dark:text-slate-100'
                   }`}
                 >
                   {m.sender === 'assistant' && (
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-cyan-400 mb-1.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-cyan-700 dark:text-cyan-400 mb-1.5">
                       <Bot className="w-3.5 h-3.5" />
                       <span>TUTOR FLUENT IMMERSION</span>
                     </div>
@@ -154,8 +154,8 @@ export function AiAssistantPage() {
             ))}
             {sending && (
               <div className="flex justify-start">
-                <div className="rounded-2xl bg-[#070B19] border border-slate-800 px-4 py-3 text-xs text-slate-400 flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+                <div className="rounded-2xl bg-slate-50 dark:bg-[#0B0F30] border border-slate-200 dark:border-indigo-400/20 px-4 py-3 text-xs text-slate-500 dark:text-indigo-200 flex items-center gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-500 animate-spin" />
                   <span>Preparando explicação pedagógica...</span>
                 </div>
               </div>
@@ -167,19 +167,19 @@ export function AiAssistantPage() {
               e.preventDefault();
               handleSend();
             }}
-            className="p-4 border-t border-slate-800 flex items-center gap-3"
+            className="p-4 border-t border-slate-200 dark:border-indigo-400/20 flex items-center gap-3"
           >
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Pergunte sobre gramática, vocabulário, escrita ou revisão..."
-              className="flex-1 px-4 py-3 rounded-xl bg-[#070B19] border border-slate-700 focus:border-violet-500 focus:outline-none text-sm text-white"
+              className="flex-1 px-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0B0F30] border border-slate-300 dark:border-indigo-400/30 focus:border-violet-500 focus:outline-none text-sm text-slate-900 dark:text-white"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              className="px-4 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer shadow"
             >
               <Send className="w-4 h-4" />
               <span className="hidden sm:inline">Enviar</span>

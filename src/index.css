@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -18,12 +19,59 @@
   --color-brand-gold: #FACC15;
 }
 
+/* Semantic Dual-Theme Surface & Typography Tokens */
+:root {
+  --fi-bg: #F3F6FC;
+  --fi-sidebar: #FFFFFF;
+  --fi-header: rgba(255, 255, 255, 0.94);
+  --fi-surface: #FFFFFF;
+  --fi-surface-card: #FFFFFF;
+  --fi-surface-sub: #F8FAFF;
+  --fi-surface-elev: #EEF2FF;
+  --fi-input: #F8FAFC;
+  --fi-border: #D9E2F3;
+  --fi-border-strong: #C3D0EE;
+  --fi-text: #0F172A;
+  --fi-text-secondary: #334155;
+  --fi-text-muted: #526077;
+  --fi-track: #E2E8F0;
+  --fi-scroll-track: #EEF2F8;
+  --fi-scroll-thumb: #C3CDE4;
+  --fi-scroll-thumb-hover: #9AA8CC;
+}
+
+.dark {
+  --fi-bg: #0B0D2C;
+  --fi-sidebar: #10133C;
+  --fi-header: rgba(14, 17, 55, 0.95);
+  --fi-surface: #131645;
+  --fi-surface-card: #15184B;
+  --fi-surface-sub: #0D1036;
+  --fi-surface-elev: #181C52;
+  --fi-input: #0D1036;
+  --fi-border: rgba(129, 140, 248, 0.22);
+  --fi-border-strong: rgba(129, 140, 248, 0.36);
+  --fi-text: #F8FAFC;
+  --fi-text-secondary: #E2E8FF;
+  --fi-text-muted: #A5B4FC;
+  --fi-track: #24296E;
+  --fi-scroll-track: #0B0D2C;
+  --fi-scroll-thumb: #282F7A;
+  --fi-scroll-thumb-hover: #3B44A3;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: #0B0D2C;
-    color: #F8FAFC;
+    background-color: var(--fi-bg);
+    color: var(--fi-text);
+  }
+
+  body {
+    background-color: var(--fi-bg);
+    color: var(--fi-text);
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -36,20 +84,20 @@
   }
 }
 
-/* Custom sleek deep-indigo scrollbar */
+/* Theme-aware scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0B0D2C;
+  background: var(--fi-scroll-track);
 }
 ::-webkit-scrollbar-thumb {
-  background: #282F7A;
+  background: var(--fi-scroll-thumb);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3B44A3;
+  background: var(--fi-scroll-thumb-hover);
 }
 
 .no-scrollbar::-webkit-scrollbar {

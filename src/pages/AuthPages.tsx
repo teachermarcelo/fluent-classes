@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, CheckCircle2, CreditCard, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/Layout';
+import { ThemeToggleButton } from '../context/ThemeContext';
 import { apiRequest } from '../lib/api';
 
 function GoogleGlyph() {
@@ -111,34 +112,37 @@ export function AuthPages({
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0D2C] text-slate-100 flex flex-col relative overflow-hidden">
-      <div className="pointer-events-none absolute -top-28 -right-24 w-[420px] h-[420px] rounded-full bg-violet-600/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-28 -left-24 w-[380px] h-[380px] rounded-full bg-cyan-500/15 blur-3xl" />
+    <div className="min-h-screen bg-slate-50 dark:bg-[#0B0D2C] text-slate-900 dark:text-slate-100 flex flex-col relative overflow-hidden transition-colors">
+      <div className="pointer-events-none absolute -top-28 -right-24 w-[420px] h-[420px] rounded-full bg-violet-500/15 dark:bg-violet-600/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-28 -left-24 w-[380px] h-[380px] rounded-full bg-cyan-400/15 dark:bg-cyan-500/15 blur-3xl" />
 
-      <div className="relative z-10 p-6 flex items-center justify-between max-w-6xl w-full mx-auto">
+      <div className="relative z-10 p-6 flex items-center justify-between max-w-6xl w-full mx-auto gap-3">
         <BrandLogo onClick={() => navigate('/')} />
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="inline-flex items-center gap-1.5 text-sm text-indigo-200 hover:text-white cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Voltar ao início
-        </button>
+        <div className="flex items-center gap-3">
+          <ThemeToggleButton compact />
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-indigo-200 hover:text-violet-700 dark:hover:text-white cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Voltar ao início
+          </button>
+        </div>
       </div>
 
       <div className="relative z-10 flex-1 flex items-center justify-center px-4 py-6">
-        <div className="w-full max-w-md rounded-3xl bg-[#15184B]/95 border border-indigo-400/25 p-6 sm:p-8 shadow-2xl">
-          {/* Mode Switcher Tabs: Criar Conta | Entrar | Aba Admin */}
+        <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#15184B]/95 border border-slate-200 dark:border-indigo-400/25 border-t-4 border-t-violet-600 p-6 sm:p-8 shadow-2xl">
+          {/* Mode Switcher Tabs */}
           {mode !== 'forgot' && (
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#0B0D2C] border border-indigo-400/20 mb-6">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B0D2C] border border-slate-200 dark:border-indigo-400/20 mb-6">
               <button
                 type="button"
                 onClick={() => switchAuthTab('register')}
                 className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   mode === 'register'
                     ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow'
-                    : 'text-indigo-300 hover:text-white'
+                    : 'text-slate-600 dark:text-indigo-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Criar Conta
@@ -149,7 +153,7 @@ export function AuthPages({
                 className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   mode === 'login'
                     ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow'
-                    : 'text-indigo-300 hover:text-white'
+                    : 'text-slate-600 dark:text-indigo-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Entrar
@@ -159,8 +163,8 @@ export function AuthPages({
                 onClick={() => switchAuthTab('admin')}
                 className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   mode === 'admin'
-                    ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
-                    : 'text-indigo-300 hover:text-cyan-200'
+                    ? 'bg-cyan-600 text-white shadow'
+                    : 'text-slate-600 dark:text-indigo-300 hover:text-cyan-700 dark:hover:text-cyan-200'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -170,13 +174,13 @@ export function AuthPages({
           )}
 
           <div className="mb-5">
-            <h1 className="font-display font-extrabold text-2xl text-white">
+            <h1 className="font-display font-extrabold text-2xl text-slate-900 dark:text-white">
               {mode === 'login' && 'Entrar na sua escola'}
               {mode === 'register' && 'Criar sua conta por e-mail'}
               {mode === 'forgot' && 'Recuperar acesso'}
               {mode === 'admin' && 'Painel do Criador (Admin)'}
             </h1>
-            <p className="text-sm text-indigo-200/80 mt-1.5">
+            <p className="text-sm text-slate-600 dark:text-indigo-200/80 mt-1.5">
               {mode === 'login' && 'Acesse suas aulas, progresso e certificados com e-mail e senha.'}
               {mode === 'register' &&
                 (isCheckoutFlow
@@ -189,8 +193,8 @@ export function AuthPages({
           </div>
 
           {mode === 'register' && !isCheckoutFlow && (
-            <div className="mb-5 rounded-xl bg-emerald-500/12 border border-emerald-400/30 px-3.5 py-2.5 text-xs text-emerald-200 flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="mb-5 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 border border-emerald-300 dark:border-emerald-400/30 px-3.5 py-2.5 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               <span>
                 <strong>Amostra grátis liberada:</strong> você testa as <strong>3 primeiras aulas do Nível A1</strong>{' '}
                 sem cartão e assina por <strong>R$ 29,90/mês</strong> quando quiser liberar tudo.
@@ -199,8 +203,8 @@ export function AuthPages({
           )}
 
           {isCheckoutFlow && mode !== 'forgot' && (
-            <div className="mb-5 rounded-xl bg-amber-400/15 border border-amber-400/35 px-3.5 py-2.5 text-xs text-amber-100 flex items-start gap-2">
-              <CreditCard className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+            <div className="mb-5 rounded-xl bg-amber-50 dark:bg-amber-400/15 border border-amber-300 dark:border-amber-400/35 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-100 flex items-start gap-2">
+              <CreditCard className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0 mt-0.5" />
               <span>
                 Após entrar ou criar sua conta, você será direcionado <strong>automaticamente ao Checkout</strong> do
                 Plano Mensal (R$ 29,90/mês).
@@ -209,48 +213,49 @@ export function AuthPages({
           )}
 
           {error && (
-            <div className="mb-5 rounded-xl bg-rose-500/15 border border-rose-400/35 px-4 py-3 text-sm text-rose-100">
+            <div className="mb-5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-400/35 px-4 py-3 text-sm text-rose-800 dark:text-rose-100">
               {error}
             </div>
           )}
           {info && (
-            <div className="mb-5 rounded-xl bg-cyan-500/15 border border-cyan-400/35 px-4 py-3 text-sm text-cyan-100">
+            <div className="mb-5 rounded-xl bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-300 dark:border-cyan-400/35 px-4 py-3 text-sm text-cyan-900 dark:text-cyan-100">
               {info}
             </div>
           )}
 
-          {/* Primary Email & Password Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <div>
-                <label className="block text-xs font-semibold text-indigo-100 mb-1.5">Nome completo</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-indigo-100 mb-1.5">
+                  Nome completo
+                </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-indigo-300/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-slate-400 dark:text-indigo-300/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Seu nome completo"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#0B0D2C] border border-indigo-400/30 focus:border-violet-400 focus:outline-none text-sm text-white"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0B0D2C] border border-slate-300 dark:border-indigo-400/30 focus:border-violet-500 focus:outline-none text-sm text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-indigo-100 mb-1.5">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-indigo-100 mb-1.5">
                 {mode === 'admin' ? 'E-mail do Criador' : 'E-mail'}
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-indigo-300/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-slate-400 dark:text-indigo-300/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={mode === 'admin' ? 'seu-email-admin@dominio.com' : 'voce@exemplo.com.br'}
-                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#0B0D2C] border border-indigo-400/30 focus:border-violet-400 focus:outline-none text-sm text-white"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0B0D2C] border border-slate-300 dark:border-indigo-400/30 focus:border-violet-500 focus:outline-none text-sm text-slate-900 dark:text-white"
                 />
               </div>
             </div>
@@ -258,19 +263,19 @@ export function AuthPages({
             {mode !== 'forgot' && (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-indigo-100">Senha</label>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-indigo-100">Senha</label>
                   {mode === 'login' && (
                     <button
                       type="button"
                       onClick={() => navigate('/forgot-password')}
-                      className="text-xs text-amber-300 hover:text-amber-200 cursor-pointer"
+                      className="text-xs font-semibold text-amber-600 dark:text-amber-300 hover:underline cursor-pointer"
                     >
                       Esqueci minha senha
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-indigo-300/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-slate-400 dark:text-indigo-300/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="password"
                     required
@@ -278,7 +283,7 @@ export function AuthPages({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={mode === 'admin' ? 'Digite sua senha de acesso' : 'Mínimo 6 caracteres'}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#0B0D2C] border border-indigo-400/30 focus:border-violet-400 focus:outline-none text-sm text-white"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 dark:bg-[#0B0D2C] border border-slate-300 dark:border-indigo-400/30 focus:border-violet-500 focus:outline-none text-sm text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -311,21 +316,20 @@ export function AuthPages({
             </button>
           </form>
 
-          {/* Secondary Google Auth Option (non-admin only) */}
           {(mode === 'login' || mode === 'register') && (
             <div className="mt-5 space-y-3">
               <div className="flex items-center gap-3">
-                <div className="h-px flex-1 bg-indigo-400/20" />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300/70">
+                <div className="h-px flex-1 bg-slate-200 dark:bg-indigo-400/20" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-indigo-300/70">
                   ou acesse com Google
                 </span>
-                <div className="h-px flex-1 bg-indigo-400/20" />
+                <div className="h-px flex-1 bg-slate-200 dark:bg-indigo-400/20" />
               </div>
               <button
                 type="button"
                 disabled={googleBusy || busy}
                 onClick={handleGoogleAuth}
-                className="w-full py-3 px-4 rounded-xl bg-white/95 hover:bg-white disabled:opacity-60 text-slate-900 font-semibold text-sm flex items-center justify-center gap-2.5 shadow transition-colors cursor-pointer"
+                className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 dark:border-transparent disabled:opacity-60 text-slate-900 font-semibold text-sm flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer"
               >
                 <GoogleGlyph />
                 <span>{googleBusy ? 'Conectando...' : 'Continuar com Google'}</span>
@@ -334,12 +338,12 @@ export function AuthPages({
           )}
 
           {mode === 'forgot' && (
-            <div className="mt-6 text-center text-xs text-indigo-200/80">
+            <div className="mt-6 text-center text-xs text-slate-600 dark:text-indigo-200/80">
               Lembrou sua senha?{' '}
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="text-amber-300 font-semibold hover:text-amber-200 cursor-pointer"
+                className="text-violet-600 dark:text-amber-300 font-semibold hover:underline cursor-pointer"
               >
                 Voltar ao login
               </button>

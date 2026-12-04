@@ -1,5 +1,6 @@
 import React from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPages } from './pages/AuthPages';
 import { StudentDashboard } from './pages/StudentDashboard';
@@ -41,7 +42,7 @@ function RouterView() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0B0D2C] flex items-center justify-center text-indigo-200 text-sm">
+      <div className="min-h-screen bg-[var(--fi-bg)] flex items-center justify-center text-[var(--fi-text-muted)] text-sm font-medium">
         Carregando FLUENT IMMERSION...
       </div>
     );
@@ -86,9 +87,11 @@ function RouterView() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <RouterView />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <RouterView />
+        </AuthProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }
