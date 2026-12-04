@@ -6,6 +6,27 @@ const LAST_ROUTE_KEY = 'fluent_immersion_last_route';
 const VIEW_AS_STUDENT_KEY = 'fluent_immersion_view_as_student';
 const CUSTOM_LESSONS_VAULT_KEY = 'fluent_immersion_custom_lessons_vault';
 const DELETED_LESSONS_KEY = 'fluent_immersion_deleted_lesson_ids';
+const MODULE_ORDERS_CACHE_KEY = 'fluent_immersion_module_orders';
+
+export function getCachedModuleOrders(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(MODULE_ORDERS_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function setCachedModuleOrders(orders: Record<string, string[]> | undefined | null) {
+  try {
+    if (orders && typeof orders === 'object') {
+      localStorage.setItem(MODULE_ORDERS_CACHE_KEY, JSON.stringify(orders));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export class ApiError extends Error {
   status: number;

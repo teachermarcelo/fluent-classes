@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Bot,
   Check,
   CheckCircle2,
   Eye,
@@ -19,7 +18,15 @@ import { AppLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { ALL_LESSONS_LIST, getAllVocabulary, getFullLesson } from '../data/curriculum/lessonEngine';
 import { apiRequest } from '../lib/api';
-import { pauseSpeech, resumeSpeech, speakEnglish, stopSpeech, useVoiceRecorder } from '../utils/speech';
+import { getFlashcardColorTheme, getSubjectStripPalette } from '../utils/courseOrdering';
+import {
+  pauseSpeech,
+  resumeSpeech,
+  speakEnglish,
+  stopSpeech,
+  usePronunciationEvaluator,
+  useVoiceRecorder,
+} from '../utils/speech';
 
 export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speaking' | 'writing' }) {
   const { dashboard, refreshDashboard, navigate } = useAuth();
@@ -44,14 +51,16 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
   const [audioRate, setAudioRate] = useState(1.0);
   const [showTranscript, setShowTranscript] = useState(false);
 
-  // Speaking Lab
+  // Speaking Lab (Web Speech Recognition % + Recorder)
+  const [speechAccent, setSpeechAccent] = useState<'en-US' | 'en-GB'>('en-US');
   const recorder = useVoiceRecorder();
+  const speechEval = usePronunciationEvaluator(speechAccent);
   const [practicedPhrases, setPracticedPhrases] = useState<Record<string, boolean>>({});
 
-  // Writing Lab
+  // Writing Lab (Rubric Self-Check + Model Comparison)
   const [draft, setDraft] = useState('');
-  const [aiResult, setAiResult] = useState<string | null>(null);
-  const [aiBusy, setAiBusy] = useState(false);
+  const [showModelDraft, setShowModelDraft] = useState(false);
+  const [writingCheckResult, setWritingCheckResult] = useState<string | null>(null);
 
   const cefrTabs = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'SPEC', 'KIDS'];
 
@@ -59,9 +68,12 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
     setCefrFilter(next);
     setCardIdx(0);
     setFlipped(false);
+    setWritingCheckResult(null);
+    setShowModelDraft(false);
     const first = ALL_LESSONS_LIST.find((l) => l.cefr === next);
     if (first) setSelectedLessonId(first.id);
     stopSpeech();
+    speechEval.stopEvaluation();
   };
 
   const handleSrsReview = async (quality: number, label: string) => {
@@ -87,29 +99,36 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
     setCardIdx((i) => (i + 1) % Math.max(1, vocabList.length));
   };
 
-  const handleAiCorrect = async () => {
-    setAiBusy(true);
-    setAiResult(null);
-    try {
-      const res = await apiRequest<{ reply: string }>('/api/ai/correct-writing', {
-        method: 'POST',
-        body: { text: draft, promptEn: activeLesson.writing.promptEn, cefrLevel: activeLesson.cefr },
-      });
-      setAiResult(res.reply);
-      await refreshDashboard();
-    } catch (err) {
-      setAiResult(err instanceof Error ? err.message : 'Erro ao solicitar correção.');
-    } finally {
-      setAiBusy(false);
-    }
+  const handleCheckWriting = () => {
+    const words = draft.trim() ? draft.trim().split(/\s+/).length : 0;
+    const min = activeLesson.writing.minWords;
+    const sentences = draft
+      .split(/[.!?]+/)
+      .map((s) => s.trim())
+      .filter(Boolean).length;
+    const statusLine =
+      words >= min
+        ? `Extensão excelente: ${words} palavras (meta mínima: ${min}).`
+        : `Você escreveu ${words} palavra(s). Tente expandir até pelo menos ${min} palavras para praticar melhor.`;
+    const structureLine =
+      sentences >= 2
+        ? `Organização: ${sentences} frases identificadas com pontuação.`
+        : 'Dica de estrutura: divida suas ideias em 2 ou mais frases completas (Sujeito + Verbo + Complemento).';
+    setWritingCheckResult(`${statusLine}\n${structureLine}\nCompare abaixo com o texto-modelo e ouça a pronúncia em inglês!`);
+    setShowModelDraft(true);
   };
 
   const titles = {
-    vocabulary: { t: 'Vocabulary Lab (Repetição Espaçada SM-2)', s: 'Flashcards inteligentes com pronúncia IPA, áudio e revisão espaçada' },
+    vocabulary: { t: 'Vocabulary Lab (Repetição Espaçada SM-2)', s: 'Flashcards coloridos por categoria com IPA, áudio e revisão espaçada' },
     listening: { t: 'Listening & Grammar Lab', s: 'Treino auditivo com velocidade ajustável e explicações gramaticais claras' },
-    speaking: { t: 'Speaking Lab', s: 'Prática oral com áudio modelo clicável e gravação de voz para autoavaliação' },
-    writing: { t: 'Writing Lab', s: 'Redação guiada por nível CEFR com rubrica e correção pedagógica via IA' },
+    speaking: { t: 'Speaking Lab (Reconhecimento de Fala %)', s: 'Fale cada frase em inglês e veja sua porcentagem de precisão em tempo real' },
+    writing: { t: 'Writing Lab', s: 'Redação guiada por nível CEFR com rubrica de avaliação e modelo em áudio' },
   };
+
+  const activeFlashcard = vocabList[cardIdx];
+  const flashTheme = activeFlashcard
+    ? getFlashcardColorTheme(activeFlashcard.partOfSpeech, cardIdx)
+    : getFlashcardColorTheme('noun', 0);
 
   return (
     <AppLayout title={titles[lab].t} subtitle={titles[lab].s}>
@@ -145,86 +164,103 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
           )}
         </div>
 
-        {/* VOCABULARY LAB */}
-        {lab === 'vocabulary' && vocabList[cardIdx] && (
+        {/* VOCABULARY LAB — DISTINCT COLORFUL FLASHCARDS */}
+        {lab === 'vocabulary' && activeFlashcard && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 rounded-3xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 border-t-4 border-t-indigo-500 p-7 flex flex-col justify-between min-h-[360px] shadow-md dark:shadow-xl">
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-indigo-300">
-                <span className="font-mono font-bold uppercase text-indigo-600 dark:text-cyan-400">
-                  Flashcard {cardIdx + 1} de {vocabList.length} • {vocabList[cardIdx].cefr}
-                </span>
+            <div className="lg:col-span-2 rounded-3xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 overflow-hidden flex flex-col justify-between min-h-[390px] shadow-md dark:shadow-xl">
+              <div className={`h-2 w-full bg-gradient-to-r ${flashTheme.topStrip}`} />
+              <div className="p-7 flex-1 flex flex-col justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold uppercase text-slate-700 dark:text-indigo-200">
+                      Flashcard {cardIdx + 1} de {vocabList.length} • {activeFlashcard.cefr}
+                    </span>
+                    <span className={`px-2.5 py-0.5 rounded-lg border text-[11px] font-bold uppercase ${flashTheme.badge}`}>
+                      {flashTheme.categoryLabel}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => speakEnglish(`${activeFlashcard.word}. ${activeFlashcard.exampleEn}`)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-all ${flashTheme.listenBtn}`}
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    Ouvir Áudio
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => speakEnglish(`${vocabList[cardIdx].word}. ${vocabList[cardIdx].exampleEn}`)}
-                  className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 border border-indigo-200 dark:border-indigo-400/35 text-indigo-700 dark:text-cyan-300 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => setFlipped((f) => !f)}
+                  className={`my-6 w-full rounded-2xl border-2 p-8 text-center cursor-pointer transition-all shadow-sm ${
+                    flipped ? flashTheme.flippedCard : flashTheme.frontCard
+                  }`}
                 >
-                  <Volume2 className="w-4 h-4" />
-                  Ouvir Áudio
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setFlipped((f) => !f)}
-                className="my-6 w-full rounded-2xl bg-slate-50 dark:bg-[#0B0F30] border border-slate-200 dark:border-indigo-400/25 hover:border-violet-500 p-8 text-center cursor-pointer transition-all"
-              >
-                <div className="text-xs font-mono font-semibold text-violet-600 dark:text-violet-300 uppercase">
-                  {vocabList[cardIdx].partOfSpeech} • {vocabList[cardIdx].ipa}
-                </div>
-                <div className="font-display font-extrabold text-3xl sm:text-4xl text-slate-900 dark:text-white mt-2">
-                  {vocabList[cardIdx].word}
-                </div>
-
-                {flipped ? (
-                  <div className="mt-5 pt-5 border-t border-slate-200 dark:border-indigo-400/20 space-y-2">
-                    <div className="text-xl font-bold text-indigo-700 dark:text-cyan-300">
-                      {vocabList[cardIdx].translationPt}
-                    </div>
-                    <p className="text-sm text-slate-600 dark:text-indigo-100 italic">
-                      "{vocabList[cardIdx].exampleEn}"
-                    </p>
+                  <div className="flex items-center justify-center gap-2 text-xs font-mono font-bold uppercase">
+                    <span className={`px-2 py-0.5 rounded border ${flashTheme.badge}`}>
+                      {activeFlashcard.partOfSpeech}
+                    </span>
+                    <span className="text-slate-600 dark:text-indigo-200/90">{activeFlashcard.ipa}</span>
                   </div>
-                ) : (
-                  <p className="mt-4 text-xs text-slate-500 dark:text-indigo-300/75">
-                    Clique no cartão para revelar tradução e exemplo
-                  </p>
-                )}
-              </button>
 
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSrsReview(1, 'Revisar já')}
-                    className="py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-300 dark:border-rose-500/35 text-rose-700 dark:text-rose-200 text-xs font-bold cursor-pointer"
-                  >
-                    Novamente (1d)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSrsReview(3, 'Difícil')}
-                    className="py-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-300 dark:border-amber-500/35 text-amber-800 dark:text-amber-200 text-xs font-bold cursor-pointer"
-                  >
-                    Difícil
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSrsReview(4, 'Bom')}
-                    className="py-2.5 rounded-xl bg-cyan-50 dark:bg-cyan-500/15 hover:bg-cyan-100 dark:hover:bg-cyan-500/25 border border-cyan-300 dark:border-cyan-500/35 text-cyan-800 dark:text-cyan-200 text-xs font-bold cursor-pointer"
-                  >
-                    Bom
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSrsReview(5, 'Dominada')}
-                    className="py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-300 dark:border-emerald-500/35 text-emerald-700 dark:text-emerald-200 text-xs font-bold cursor-pointer"
-                  >
-                    Dominada
-                  </button>
+                  <div className={`font-display font-extrabold text-3xl sm:text-4xl mt-3 ${flashTheme.wordColor}`}>
+                    {activeFlashcard.word}
+                  </div>
+
+                  {flipped ? (
+                    <div className="mt-5 pt-5 border-t border-slate-300/60 dark:border-white/15 space-y-2">
+                      <div className={`text-xl font-extrabold ${flashTheme.translationColor}`}>
+                        {activeFlashcard.translationPt}
+                      </div>
+                      <p className="text-sm text-slate-700 dark:text-indigo-100 italic">
+                        "{activeFlashcard.exampleEn}"
+                      </p>
+                      <span className="inline-block text-[11px] font-semibold text-slate-500 dark:text-indigo-300/75">
+                        Clique novamente para voltar à frente do cartão
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-indigo-200/80">
+                      Clique no cartão para revelar tradução e frase de exemplo
+                    </p>
+                  )}
+                </button>
+
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSrsReview(1, 'Revisar já')}
+                      className="py-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-300 dark:border-rose-500/35 text-rose-700 dark:text-rose-200 text-xs font-bold cursor-pointer"
+                    >
+                      Novamente (1d)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSrsReview(3, 'Difícil')}
+                      className="py-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 border border-amber-300 dark:border-amber-500/35 text-amber-800 dark:text-amber-200 text-xs font-bold cursor-pointer"
+                    >
+                      Difícil
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSrsReview(4, 'Bom')}
+                      className="py-2.5 rounded-xl bg-cyan-50 dark:bg-cyan-500/15 hover:bg-cyan-100 dark:hover:bg-cyan-500/25 border border-cyan-300 dark:border-cyan-500/35 text-cyan-800 dark:text-cyan-200 text-xs font-bold cursor-pointer"
+                    >
+                      Bom
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSrsReview(5, 'Dominada')}
+                      className="py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-300 dark:border-emerald-500/35 text-emerald-700 dark:text-emerald-200 text-xs font-bold cursor-pointer"
+                    >
+                      Dominada
+                    </button>
+                  </div>
+                  {srsFeedback && (
+                    <p className="text-xs font-semibold text-indigo-700 dark:text-cyan-300 text-center">{srsFeedback}</p>
+                  )}
                 </div>
-                {srsFeedback && (
-                  <p className="text-xs font-semibold text-indigo-700 dark:text-cyan-300 text-center">{srsFeedback}</p>
-                )}
               </div>
             </div>
 
@@ -234,31 +270,34 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
                 Seu Banco SRS ({dashboard?.vocabProgress.length || 0} palavras)
               </h3>
               <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-                {(dashboard?.vocabProgress || []).slice(0, 20).map((vp) => (
-                  <button
-                    key={vp.vocabId}
-                    type="button"
-                    onClick={() => speakEnglish(vp.word)}
-                    className="w-full text-left rounded-xl bg-slate-50 dark:bg-[#0B0F30] border border-slate-200 dark:border-indigo-400/20 hover:border-violet-400 px-3.5 py-2.5 flex items-center justify-between text-xs cursor-pointer transition-colors"
-                  >
-                    <div>
-                      <div className="font-bold text-slate-900 dark:text-white">{vp.word}</div>
-                      <div className="text-slate-500 dark:text-indigo-300">{vp.translationPt}</div>
-                    </div>
-                    <div className="text-right font-mono">
-                      <div
-                        className={
-                          vp.status === 'mastered'
-                            ? 'text-emerald-600 dark:text-emerald-400 font-bold'
-                            : 'text-amber-600 dark:text-amber-300 font-bold'
-                        }
-                      >
-                        {vp.status === 'mastered' ? 'Dominada' : 'Em revisão'}
+                {(dashboard?.vocabProgress || []).slice(0, 20).map((vp, vIdx) => {
+                  const strip = getSubjectStripPalette(vp.word, vIdx);
+                  return (
+                    <button
+                      key={vp.vocabId}
+                      type="button"
+                      onClick={() => speakEnglish(vp.word)}
+                      className={`w-full text-left rounded-xl bg-slate-50 dark:bg-[#0B0F30] border border-slate-200 dark:border-indigo-400/20 border-l-4 ${strip.cardBorder} hover:border-violet-400 px-3.5 py-2.5 flex items-center justify-between text-xs cursor-pointer transition-colors`}
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-white">{vp.word}</div>
+                        <div className="text-slate-500 dark:text-indigo-300">{vp.translationPt}</div>
                       </div>
-                      <div className="text-[11px] text-slate-400">{vp.intervalDays}d</div>
-                    </div>
-                  </button>
-                ))}
+                      <div className="text-right font-mono">
+                        <div
+                          className={
+                            vp.status === 'mastered'
+                              ? 'text-emerald-600 dark:text-emerald-400 font-bold'
+                              : 'text-amber-600 dark:text-amber-300 font-bold'
+                          }
+                        >
+                          {vp.status === 'mastered' ? 'Dominada' : 'Em revisão'}
+                        </div>
+                        <div className="text-[11px] text-slate-400">{vp.intervalDays}d</div>
+                      </div>
+                    </button>
+                  );
+                })}
                 {(dashboard?.vocabProgress.length || 0) === 0 && (
                   <p className="text-xs text-slate-500 dark:text-indigo-300/80">
                     Avalie seus primeiros flashcards para iniciar a fila SM-2.
@@ -276,28 +315,31 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
               <div className="text-xs font-mono font-bold uppercase text-sky-700 dark:text-cyan-300 px-1 mb-2">
                 Selecione uma lição ({cefrFilter})
               </div>
-              {lessonsInCefr.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedLessonId(l.id);
-                    stopSpeech();
-                  }}
-                  className={`w-full text-left p-3 rounded-xl border text-xs transition-colors cursor-pointer ${
-                    activeLesson.id === l.id
-                      ? 'bg-violet-600 border-violet-500 text-white shadow'
-                      : 'bg-slate-50 dark:bg-[#0B0F30] border-slate-200 dark:border-indigo-400/20 text-slate-800 dark:text-indigo-100 hover:border-violet-400'
-                  }`}
-                >
-                  <div className="font-bold">
-                    Aula {l.lessonNumber}: {l.title}
-                  </div>
-                  <div className={`mt-0.5 ${activeLesson.id === l.id ? 'text-violet-100' : 'text-slate-500 dark:text-indigo-300'}`}>
-                    {l.grammarTopic}
-                  </div>
-                </button>
-              ))}
+              {lessonsInCefr.map((l, idx) => {
+                const strip = getSubjectStripPalette(l.theme || l.grammarTopic, idx);
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLessonId(l.id);
+                      stopSpeech();
+                    }}
+                    className={`w-full text-left p-3 rounded-xl border border-l-4 ${strip.cardBorder} text-xs transition-colors cursor-pointer ${
+                      activeLesson.id === l.id
+                        ? 'bg-violet-600 border-violet-500 text-white shadow'
+                        : 'bg-slate-50 dark:bg-[#0B0F30] border-slate-200 dark:border-indigo-400/20 text-slate-800 dark:text-indigo-100 hover:border-violet-400'
+                    }`}
+                  >
+                    <div className="font-bold">
+                      Aula {l.lessonNumber}: {l.title}
+                    </div>
+                    <div className={`mt-0.5 ${activeLesson.id === l.id ? 'text-violet-100' : 'text-slate-500 dark:text-indigo-300'}`}>
+                      {l.grammarTopic}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="lg:col-span-2 space-y-5">
@@ -409,7 +451,7 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
           </div>
         )}
 
-        {/* SPEAKING LAB */}
+        {/* SPEAKING LAB — WEB SPEECH RECOGNITION PERCENTAGE EVALUATION PER PHRASE */}
         {lab === 'speaking' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 rounded-3xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 border-t-4 border-t-emerald-500 p-6 space-y-5 shadow-md dark:shadow-xl">
@@ -419,31 +461,72 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
                     Estúdio de Prática Oral ({activeLesson.cefr})
                   </h2>
                   <p className="text-xs text-slate-600 dark:text-indigo-200/80 mt-1">
-                    Clique em qualquer frase abaixo para ouvir a referência em inglês e grave sua voz para comparar.
+                    Ouça a frase modelo e clique em <strong>Avaliar Fala (%)</strong> em cada frase para receber a
+                    porcentagem exata de pronúncia via Web Speech API.
                   </p>
                 </div>
-                {!recorder.isRecording ? (
-                  <button
-                    type="button"
-                    onClick={recorder.startRecording}
-                    className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-md"
-                  >
-                    <Mic className="w-4 h-4" />
-                    Iniciar Gravação
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={recorder.stopRecording}
-                    className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-md"
-                  >
-                    <Square className="w-3.5 h-3.5 fill-current" />
-                    Parar Gravação
-                  </button>
-                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-xl bg-slate-100 dark:bg-[#0B0F30] border border-slate-200 dark:border-indigo-400/25 p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setSpeechAccent('en-US')}
+                      className={`px-2.5 py-1.5 rounded-lg cursor-pointer ${
+                        speechAccent === 'en-US'
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-600 dark:text-indigo-200'
+                      }`}
+                    >
+                      EN-US
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSpeechAccent('en-GB')}
+                      className={`px-2.5 py-1.5 rounded-lg cursor-pointer ${
+                        speechAccent === 'en-GB'
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-slate-600 dark:text-indigo-200'
+                      }`}
+                    >
+                      EN-GB
+                    </button>
+                  </div>
+
+                  {!recorder.isRecording ? (
+                    <button
+                      type="button"
+                      onClick={recorder.startRecording}
+                      className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                      Gravar Áudio
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={recorder.stopRecording}
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <Square className="w-3 h-3 fill-current" />
+                      Parar Gravação
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {recorder.error && <p className="text-xs font-semibold text-rose-600 dark:text-rose-300">{recorder.error}</p>}
+              {(speechEval.error || recorder.error) && (
+                <div className="rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-300 dark:border-rose-400/35 px-4 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-200">
+                  {speechEval.error || recorder.error}
+                </div>
+              )}
+
+              {!speechEval.supported && (
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/35 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                  Seu navegador atual não possui Web Speech Recognition ativo. Use Google Chrome ou Edge para receber
+                  a nota em % automaticamente por frase, ou use o gravador acima para comparar sua voz.
+                </div>
+              )}
+
               {recorder.audioUrl && (
                 <div className="rounded-2xl bg-emerald-50 dark:bg-[#0B0F30] border border-emerald-300 dark:border-emerald-500/35 p-4 space-y-2">
                   <div className="text-xs text-emerald-700 dark:text-emerald-300 font-bold">
@@ -456,31 +539,101 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
               <div className="space-y-3">
                 {activeLesson.speaking.phrases.map((p) => {
                   const practiced = practicedPhrases[p.id];
+                  const isListeningThis = speechEval.isListening && speechEval.activePhraseId === p.id;
+                  const result = speechEval.resultsByPhrase[p.id];
+                  const scoreBadgeClass = !result
+                    ? ''
+                    : result.scorePercent >= 80
+                      ? 'bg-emerald-500 text-white'
+                      : result.scorePercent >= 55
+                        ? 'bg-amber-400 text-[#140D33]'
+                        : 'bg-rose-500 text-white';
+
                   return (
-                    <button
+                    <div
                       key={p.id}
-                      type="button"
-                      onClick={() => {
-                        speakEnglish(p.en, 0.92);
-                        setPracticedPhrases((prev) => ({ ...prev, [p.id]: true }));
-                      }}
-                      className={`w-full text-left rounded-2xl border p-4 flex items-center justify-between gap-3 transition-all cursor-pointer group ${
-                        practiced
-                          ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-400/40'
-                          : 'bg-slate-50 dark:bg-[#0B0F30] border-slate-200 dark:border-indigo-400/20 hover:border-emerald-400'
+                      className={`rounded-2xl border p-4 space-y-3 transition-all ${
+                        result
+                          ? result.scorePercent >= 80
+                            ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-400/60'
+                            : 'bg-slate-50 dark:bg-[#0B0F30] border-amber-400/45'
+                          : practiced
+                            ? 'bg-emerald-50/50 dark:bg-emerald-500/5 border-emerald-300 dark:border-emerald-400/35'
+                            : 'bg-slate-50 dark:bg-[#0B0F30] border-slate-200 dark:border-indigo-400/20'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-200 flex items-center gap-2">
-                          <span>"{p.en}"</span>
-                          {practiced && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                            <span>"{p.en}"</span>
+                            {result && (
+                              <span className={`px-2 py-0.5 rounded-lg text-xs font-mono font-extrabold ${scoreBadgeClass}`}>
+                                {result.scorePercent}% precisão
+                              </span>
+                            )}
+                            {!result && practiced && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
+                          </div>
+                          <div className="text-xs text-slate-600 dark:text-indigo-200/80 mt-1">{p.tipPt}</div>
                         </div>
-                        <div className="text-xs text-slate-600 dark:text-indigo-200/80 mt-1">{p.tipPt}</div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              speakEnglish(p.en, { rate: 0.92, accent: speechAccent });
+                              setPracticedPhrases((prev) => ({ ...prev, [p.id]: true }));
+                            }}
+                            className="px-3 py-2 rounded-xl bg-sky-100 dark:bg-sky-500/20 hover:bg-sky-600 text-sky-800 dark:text-sky-200 hover:text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            Ouvir
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPracticedPhrases((prev) => ({ ...prev, [p.id]: true }));
+                              speechEval.evaluatePhrase(p.id, p.en);
+                            }}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                              isListeningThis
+                                ? 'bg-rose-600 text-white animate-pulse shadow-md'
+                                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
+                            }`}
+                          >
+                            <Mic className="w-3.5 h-3.5" />
+                            <span>{isListeningThis ? 'Ouvindo... (Clique p/ parar)' : 'Avaliar Fala (%)'}</span>
+                          </button>
+                        </div>
                       </div>
-                      <span className="p-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 group-hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 group-hover:text-white transition-colors shrink-0">
-                        <Volume2 className="w-4 h-4" />
-                      </span>
-                    </button>
+
+                      {result && (
+                        <div className="rounded-xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 p-3 space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-slate-500 dark:text-indigo-300">
+                              Reconhecido: <strong className="text-slate-900 dark:text-white">"{result.transcript}"</strong>
+                            </span>
+                            <span className="font-mono font-bold text-slate-700 dark:text-indigo-200">
+                              Nota: {result.scorePercent}%
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {result.words.map((w, wi) => (
+                              <span
+                                key={`${p.id}-w-${wi}`}
+                                className={`px-2 py-0.5 rounded-md font-semibold ${
+                                  w.matched
+                                    ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200'
+                                    : 'bg-rose-100 dark:bg-rose-500/20 text-rose-800 dark:text-rose-200'
+                                }`}
+                              >
+                                {w.word}
+                              </span>
+                            ))}
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-indigo-200/85">{result.tipPt}</p>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -490,25 +643,28 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
               <div className="text-xs font-mono font-bold uppercase text-violet-700 dark:text-violet-300 px-1 mb-2">
                 Cenários de Conversação
               </div>
-              {lessonsInCefr.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => setSelectedLessonId(l.id)}
-                  className={`w-full text-left p-3 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
-                    activeLesson.id === l.id
-                      ? 'bg-violet-600 border-violet-500 text-white shadow'
-                      : 'bg-slate-50 dark:bg-[#0B0F30] border-slate-200 dark:border-indigo-400/20 text-slate-700 dark:text-indigo-100 hover:border-violet-400'
-                  }`}
-                >
-                  {l.title}
-                </button>
-              ))}
+              {lessonsInCefr.map((l, idx) => {
+                const strip = getSubjectStripPalette(l.theme || l.title, idx);
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => setSelectedLessonId(l.id)}
+                    className={`w-full text-left p-3 rounded-xl border border-l-4 ${strip.cardBorder} text-xs font-semibold cursor-pointer transition-all ${
+                      activeLesson.id === l.id
+                        ? 'bg-violet-600 border-violet-500 text-white shadow'
+                        : 'bg-slate-50 dark:bg-[#0B0F30] border-slate-200 dark:border-indigo-400/20 text-slate-700 dark:text-indigo-100 hover:border-violet-400'
+                    }`}
+                  >
+                    {l.title}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
 
-        {/* WRITING LAB */}
+        {/* WRITING LAB — SELF-CHECK RUBRIC + MODEL ANSWER COMPARISON */}
         {lab === 'writing' && (
           <div className="rounded-3xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 border-t-4 border-t-amber-500 p-6 sm:p-8 space-y-5 shadow-md dark:shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -522,7 +678,10 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
               </div>
               <select
                 value={activeLesson.id}
-                onChange={(e) => setSelectedLessonId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedLessonId(e.target.value);
+                  setWritingCheckResult(null);
+                }}
                 className="rounded-xl bg-slate-50 dark:bg-[#0B0F30] border border-slate-300 dark:border-indigo-400/30 px-3 py-2 text-xs text-slate-900 dark:text-white"
               >
                 {lessonsInCefr.map((l) => (
@@ -552,23 +711,49 @@ export function SkillsLabs({ lab }: { lab: 'vocabulary' | 'listening' | 'speakin
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs font-mono text-slate-500 dark:text-indigo-300 tabular-nums">
-                {draft.trim() ? draft.trim().split(/\s+/).length : 0} palavras
+                {draft.trim() ? draft.trim().split(/\s+/).length : 0} palavras (mínimo recomendado:{' '}
+                {activeLesson.writing.minWords})
               </span>
-              <button
-                type="button"
-                disabled={aiBusy || draft.trim().length < 10}
-                onClick={handleAiCorrect}
-                className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer shadow"
-              >
-                <Bot className="w-4 h-4" />
-                {aiBusy ? 'Corrigindo com IA...' : 'Avaliar e Corrigir com Assistente de IA'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowModelDraft((v) => !v)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-[#1D2263] hover:bg-slate-200 dark:hover:bg-[#272D7D] border border-slate-200 dark:border-indigo-400/25 text-xs font-bold text-slate-800 dark:text-indigo-100 cursor-pointer"
+                >
+                  {showModelDraft ? 'Ocultar Resposta Modelo' : 'Ver Resposta Modelo'}
+                </button>
+                <button
+                  type="button"
+                  disabled={draft.trim().length < 5}
+                  onClick={handleCheckWriting}
+                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#140D33] text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer shadow"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  Verificar Redação e Comparar
+                </button>
+              </div>
             </div>
 
-            {aiResult && (
-              <div className="rounded-2xl bg-violet-50 dark:bg-violet-600/15 border border-violet-300 dark:border-violet-500/35 p-5 text-sm text-slate-900 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">
-                {aiResult}
+            {writingCheckResult && (
+              <div className="rounded-2xl bg-cyan-50 dark:bg-cyan-500/15 border border-cyan-300 dark:border-cyan-400/35 p-4 text-sm text-cyan-950 dark:text-cyan-100 whitespace-pre-line">
+                {writingCheckResult}
               </div>
+            )}
+
+            {showModelDraft && (
+              <button
+                type="button"
+                onClick={() => speakEnglish(activeLesson.writing.modelAnswerEn, 0.95)}
+                className="w-full text-left rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/35 p-5 text-sm text-emerald-950 dark:text-emerald-100 hover:border-emerald-500 cursor-pointer transition-colors"
+              >
+                <div className="flex items-center justify-between text-xs font-bold uppercase text-emerald-700 dark:text-emerald-300 mb-1.5">
+                  <span>Resposta Modelo ({activeLesson.cefr})</span>
+                  <span className="inline-flex items-center gap-1 normal-case">
+                    <Volume2 className="w-4 h-4" /> Ouvir modelo em inglês
+                  </span>
+                </div>
+                {activeLesson.writing.modelAnswerEn}
+              </button>
             )}
           </div>
         )}

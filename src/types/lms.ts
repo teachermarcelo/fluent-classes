@@ -455,6 +455,7 @@ export interface DashboardPayload {
     subscriptionGraceDays: number;
     placementUnlocksLevel: boolean;
     membershipPriceBrl: number;
+    moduleOrders?: Record<string, string[]>;
   };
   gamification?: GamificationSummary;
 }

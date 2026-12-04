@@ -49,15 +49,18 @@ import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recha
 import { AdminBlockHtmlTtsStudio } from '../components/AdminBlockHtmlTtsStudio';
 import { AppLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
-import { getFullLesson } from '../data/curriculum/lessonEngine';
+import { COURSE_CATALOG, getFullLesson } from '../data/curriculum/lessonEngine';
 import {
   apiRequest,
+  getCachedModuleOrders,
   getVaultCustomLessons,
   mergeCustomLessonSources,
   removeVaultCustomLesson,
   saveVaultCustomLessons,
+  setCachedModuleOrders,
   upsertVaultCustomLessons,
 } from '../lib/api';
+import { applyModuleOrder, getSubjectStripPalette } from '../utils/courseOrdering';
 import {
   auth,
   deleteCustomLessonFromFirestore,
@@ -97,7 +100,7 @@ import {
 import { LessonPlayer } from './LessonPlayer';
 
 type AdminTab = 'overview' | 'students' | 'content' | 'payments' | 'settings';
-type ContentSubTab = 'single' | 'bulk' | 'manage';
+type ContentSubTab = 'single' | 'bulk' | 'manage' | 'modules';
 type PromptTemplateKey = keyof typeof BULK_PROMPT_TEMPLATES;
 
 const CATEGORY_LABELS: Record<CourseCategory, string> = {
@@ -372,7 +375,7 @@ export function AdminCommandCenter() {
   const [contentSubTab, setContentSubTabState] = useState<ContentSubTab>(() => {
     try {
       const saved = localStorage.getItem('fluent_immersion_admin_subtab') as ContentSubTab | null;
-      if (saved && ['single', 'bulk', 'manage'].includes(saved)) {
+      if (saved && ['single', 'bulk', 'manage', 'modules'].includes(saved)) {
         return saved;
       }
     } catch {
@@ -499,6 +502,11 @@ export function AdminCommandCenter() {
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const bulkFileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Module Order Manager state
+  const [moduleOrdersDraft, setModuleOrdersDraft] = useState<Record<string, string[]>>(() => getCachedModuleOrders());
+  const [selectedOrderLevelId, setSelectedOrderLevelId] = useState<string>('level-a1');
+  const [savingModuleOrders, setSavingModuleOrders] = useState<boolean>(false);
+
   // Live Preview Modal
   const [previewFullLesson, setPreviewFullLesson] = useState<FullLesson | null>(null);
 
@@ -553,6 +561,10 @@ export function AdminCommandCenter() {
           subscriptionGraceDays: ov.settings.subscriptionGraceDays ?? 3,
           placementUnlocksLevel: Boolean(ov.settings.placementUnlocksLevel),
         });
+        if (ov.settings.moduleOrders && typeof ov.settings.moduleOrders === 'object') {
+          setModuleOrdersDraft(ov.settings.moduleOrders);
+          setCachedModuleOrders(ov.settings.moduleOrders);
+        }
       }
     }
     if (st) setStudents(st.students || []);
@@ -1301,6 +1313,16 @@ export function AdminCommandCenter() {
                 >
                   <Layers className="w-4 h-4" />
                   <span>Aulas Criadas ({customLessons.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setContentSubTab('modules')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                    contentSubTab === 'modules' ? 'bg-emerald-500 text-[#052116]' : 'text-indigo-300 hover:text-white'
+                  }`}
+                >
+                  <ArrowUp className="w-4 h-4" />
+                  <span>Ordem dos Módulos</span>
                 </button>
               </div>
 
@@ -2680,6 +2702,189 @@ export function AdminCommandCenter() {
                 )}
               </div>
             )}
+
+            {/* SUB-TAB 4: ADMIN MODULE ORDERING (REORDERABLE MODULES FOR STUDENTS) */}
+            {contentSubTab === 'modules' && (() => {
+              const allCatalogLevels = COURSE_CATALOG.flatMap((c) =>
+                c.levels.map((lv) => ({
+                  courseTitle: c.title,
+                  level: lv,
+                }))
+              );
+              const selectedEntry =
+                allCatalogLevels.find((e) => e.level.id === selectedOrderLevelId) || allCatalogLevels[0];
+              const targetLevel = selectedEntry.level;
+              const currentOrderedModules = applyModuleOrder(
+                targetLevel.modules,
+                moduleOrdersDraft,
+                targetLevel.id
+              );
+
+              const moveModule = (index: number, dir: -1 | 1) => {
+                const nextIdx = index + dir;
+                if (nextIdx < 0 || nextIdx >= currentOrderedModules.length) return;
+                const ids = currentOrderedModules.map((m) => m.id);
+                const [moved] = ids.splice(index, 1);
+                ids.splice(nextIdx, 0, moved);
+                setModuleOrdersDraft((prev) => ({
+                  ...prev,
+                  [targetLevel.id]: ids,
+                }));
+              };
+
+              const resetLevelOrder = () => {
+                const defaultIds = [...targetLevel.modules]
+                  .sort((a, b) => a.moduleNumber - b.moduleNumber)
+                  .map((m) => m.id);
+                setModuleOrdersDraft((prev) => ({
+                  ...prev,
+                  [targetLevel.id]: defaultIds,
+                }));
+              };
+
+              const saveModuleOrders = async () => {
+                setSavingModuleOrders(true);
+                setFeedback(null);
+                try {
+                  const res = await apiRequest<{ ok: boolean; moduleOrders: Record<string, string[]> }>(
+                    '/api/admin/module-orders',
+                    {
+                      method: 'PUT',
+                      body: { moduleOrders: moduleOrdersDraft },
+                    }
+                  );
+                  const saved = res.moduleOrders || moduleOrdersDraft;
+                  setModuleOrdersDraft(saved);
+                  setCachedModuleOrders(saved);
+                  await Promise.all([refreshCustomLessons(), refreshDashboard()]);
+                  setFeedback(
+                    `Ordem dos módulos salva com sucesso! Os alunos já visualizam os módulos de ${targetLevel.cefr} nesta sequência.`
+                  );
+                } catch (err) {
+                  setFeedback(
+                    err instanceof Error ? err.message : 'Não foi possível salvar a ordem dos módulos agora.'
+                  );
+                } finally {
+                  setSavingModuleOrders(false);
+                }
+              };
+
+              return (
+                <div className="rounded-3xl bg-[#131645] border border-emerald-400/30 p-6 space-y-5 shadow-xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-bold text-lg text-white">
+                        Reordenar Módulos para os Alunos
+                      </h2>
+                      <p className="text-xs text-indigo-300 mt-0.5">
+                        Escolha o nível ou trilha e mova qualquer módulo para cima (↑) ou para baixo (↓). As aulas
+                        gratuitas continuam fixadas no topo para atrair novos alunos.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={resetLevelOrder}
+                        className="px-3.5 py-2 rounded-xl bg-[#0D1036] hover:bg-indigo-500/20 border border-indigo-400/30 text-xs font-semibold text-indigo-200 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Sequência Padrão (1..{targetLevel.modules.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingModuleOrders}
+                        onClick={() => void saveModuleOrders()}
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 disabled:opacity-60 text-[#052116] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>{savingModuleOrders ? 'Salvando...' : 'Salvar Ordem para Alunos'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Level / Specialization Selector */}
+                  <div className="flex flex-wrap gap-2">
+                    {allCatalogLevels.map(({ level: lv }) => {
+                      const active = lv.id === targetLevel.id;
+                      const label =
+                        lv.courseId === 'business-english'
+                          ? 'Business'
+                          : lv.courseId === 'biblical-english'
+                            ? 'Biblical'
+                            : lv.courseId === 'kids-english'
+                              ? 'Kids'
+                              : `CEFR ${lv.cefr}`;
+                      return (
+                        <button
+                          key={lv.id}
+                          type="button"
+                          onClick={() => setSelectedOrderLevelId(lv.id)}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-emerald-500 text-[#052116] border-emerald-300 shadow'
+                              : 'bg-[#0D1036] border-indigo-400/25 text-indigo-200 hover:border-emerald-400/60'
+                          }`}
+                        >
+                          {label} ({lv.modules.length} mód.)
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {currentOrderedModules.map((mod, idx) => {
+                      const strip = getSubjectStripPalette(mod.theme || mod.title, idx);
+                      return (
+                        <div
+                          key={mod.id}
+                          className="rounded-2xl bg-[#0D1036] border border-indigo-400/25 overflow-hidden flex items-center justify-between gap-4 pr-4"
+                        >
+                          <div className="flex items-stretch gap-3.5 min-w-0 flex-1">
+                            <div className={`w-2 shrink-0 bg-gradient-to-b ${strip.stripBg}`} />
+                            <div className="py-3.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                                <span className="px-2 py-0.5 rounded bg-violet-600/30 text-violet-200 font-bold">
+                                  Posição {idx + 1}
+                                </span>
+                                <span className="text-indigo-300">Módulo Original #{mod.moduleNumber}</span>
+                                <span className={`px-2 py-0.5 rounded border font-bold ${strip.badgeBg}`}>
+                                  {mod.theme}
+                                </span>
+                                <span className="text-emerald-300">• {mod.lessons.length} aulas</span>
+                              </div>
+                              <div className="font-display font-bold text-sm text-white mt-1 truncate">
+                                {mod.title}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => moveModule(idx, -1)}
+                              className="p-2 rounded-xl bg-[#191E59] hover:bg-emerald-500 hover:text-[#052116] disabled:opacity-30 text-white transition-colors cursor-pointer disabled:cursor-default"
+                              title="Mover módulo para cima"
+                            >
+                              <ArrowUp className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === currentOrderedModules.length - 1}
+                              onClick={() => moveModule(idx, 1)}
+                              className="p-2 rounded-xl bg-[#191E59] hover:bg-emerald-500 hover:text-[#052116] disabled:opacity-30 text-white transition-colors cursor-pointer disabled:cursor-default"
+                              title="Mover módulo para baixo"
+                            >
+                              <ArrowDown className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -3182,18 +3387,6 @@ export function AdminCommandCenter() {
                     max={100}
                     value={settingsForm.minExamPassScore}
                     onChange={(e) => setSettingsForm((p) => ({ ...p, minExamPassScore: Number(e.target.value) }))}
-                    className="w-full px-4 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs text-indigo-200 mb-1.5">Limite diário de consultas IA</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={settingsForm.aiDailyLimit}
-                    onChange={(e) => setSettingsForm((p) => ({ ...p, aiDailyLimit: Number(e.target.value) }))}
                     className="w-full px-4 py-2.5 rounded-xl bg-[#0D1036] border border-indigo-400/30 text-sm text-white"
                   />
                 </div>

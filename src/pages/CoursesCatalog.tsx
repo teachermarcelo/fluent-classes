@@ -17,6 +17,12 @@ import {
 import { AppLayout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
 import { COURSE_CATALOG, getCourseBySlug, isLessonFreeTrial } from '../data/curriculum/lessonEngine';
+import { setSavedLastRoute } from '../lib/api';
+import {
+  applyModuleOrder,
+  getSubjectStripPalette,
+  sortLessonsFreeFirst,
+} from '../utils/courseOrdering';
 
 const LEVEL_COLORS: Record<
   string,
@@ -73,7 +79,17 @@ const COURSE_TOP_BORDERS: Record<string, string> = {
 };
 
 export function CoursesCatalog({ slug }: { slug?: string }) {
-  const { dashboard, route, navigate, customLessons, hasFullAccess, startDirectCheckout, checkoutBusy } = useAuth();
+  const {
+    dashboard,
+    route,
+    navigate,
+    goBack,
+    customLessons,
+    moduleOrders,
+    hasFullAccess,
+    startDirectCheckout,
+    checkoutBusy,
+  } = useAuth();
   const [search, setSearch] = useState('');
 
   const completedSet = useMemo(
@@ -86,28 +102,47 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
   const [activeLevelIndex, setActiveLevelIndex] = useState<number>(0);
   const [openModuleId, setOpenModuleId] = useState<string | null>(null);
 
-  // Keep active level synced with ?level= query parameter whenever route changes
+  // Keep active level & open module synced with ?level=...&module=... query parameters whenever route changes
   useEffect(() => {
     if (!selectedCourse) return;
     const queryString = route.includes('?') ? route.split('?')[1] : window.location.search.replace(/^\?/, '');
     const params = new URLSearchParams(queryString);
     const queryLevel = params.get('level');
+    const queryModule = params.get('module');
+
     if (queryLevel) {
       const idx = selectedCourse.levels.findIndex((l) => l.cefr.toUpperCase() === queryLevel.toUpperCase());
       if (idx >= 0) {
         setActiveLevelIndex(idx);
-        setOpenModuleId(null);
+        setOpenModuleId(queryModule || null);
         return;
       }
     }
     setActiveLevelIndex(0);
-    setOpenModuleId(null);
+    setOpenModuleId(queryModule || null);
   }, [route, selectedCourse]);
+
+  const syncCourseQueryParams = (levelCefr: string, modId: string | null) => {
+    if (!selectedCourse) return;
+    const params = new URLSearchParams();
+    params.set('level', levelCefr);
+    if (modId) params.set('module', modId);
+    const nextUrl = `/course/${selectedCourse.slug}?${params.toString()}`;
+    try {
+      window.history.replaceState(window.history.state || {}, '', nextUrl);
+      setSavedLastRoute(nextUrl);
+    } catch {
+      // ignore history errors
+    }
+  };
 
   if (selectedCourse) {
     const level = selectedCourse.levels[activeLevelIndex] || selectedCourse.levels[0];
     const lvlColor = LEVEL_COLORS[level.cefr] || LEVEL_COLORS.B2;
     const passScore = dashboard?.adminSettings.minExamPassScore || 60;
+
+    // Apply exact sequence + Admin custom order for modules
+    const orderedModules = applyModuleOrder(level.modules, moduleOrders, level.id);
 
     // Match custom lessons strictly to this course category AND CEFR level (for main_journey)
     const matchingCustom = customLessons.filter((c) => {
@@ -126,33 +161,56 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
       return cat === selectedCourse.category || c.courseId === selectedCourse.id;
     });
 
+    const sortedMatchingCustom = sortLessonsFreeFirst(matchingCustom, isLessonFreeTrial);
+
     const filteredCustom = search.trim()
-      ? matchingCustom.filter(
+      ? sortedMatchingCustom.filter(
           (l) =>
             l.title.toLowerCase().includes(search.toLowerCase()) ||
             l.grammarTopic.toLowerCase().includes(search.toLowerCase()) ||
             l.theme.toLowerCase().includes(search.toLowerCase())
         )
-      : matchingCustom;
+      : sortedMatchingCustom;
+
+    // Free lessons in exact sequence (always pinned first at the top for immediate student access)
+    const orderedBuiltinLessons = orderedModules.flatMap((m) => m.lessons);
+    const allOrderedLevelLessons = [...sortedMatchingCustom.filter(isLessonFreeTrial), ...orderedBuiltinLessons];
+    const freeTopLessons = Array.from(
+      new Map(
+        allOrderedLevelLessons
+          .filter((l) => isLessonFreeTrial(l))
+          .filter((l) =>
+            !search.trim()
+              ? true
+              : l.title.toLowerCase().includes(search.toLowerCase()) ||
+                l.grammarTopic.toLowerCase().includes(search.toLowerCase()) ||
+                l.theme.toLowerCase().includes(search.toLowerCase())
+          )
+          .map((l) => [l.id, l])
+      ).values()
+    );
 
     const allLevelLessonIds = [
-      ...level.modules.flatMap((m) => m.lessons.map((l) => l.id)),
+      ...orderedModules.flatMap((m) => m.lessons.map((l) => l.id)),
       ...matchingCustom.map((c) => c.id),
     ];
     const completedInLevel = allLevelLessonIds.filter((id) => completedSet.has(id)).length;
     const pct = Math.round((completedInLevel / Math.max(1, allLevelLessonIds.length)) * 100);
 
-    const filteredModules = level.modules
+    const filteredModules = orderedModules
       .map((mod) => ({
         ...mod,
-        lessons: search.trim()
-          ? mod.lessons.filter(
-              (l) =>
-                l.title.toLowerCase().includes(search.toLowerCase()) ||
-                l.grammarTopic.toLowerCase().includes(search.toLowerCase()) ||
-                l.theme.toLowerCase().includes(search.toLowerCase())
-            )
-          : mod.lessons,
+        lessons: sortLessonsFreeFirst(
+          search.trim()
+            ? mod.lessons.filter(
+                (l) =>
+                  l.title.toLowerCase().includes(search.toLowerCase()) ||
+                  l.grammarTopic.toLowerCase().includes(search.toLowerCase()) ||
+                  l.theme.toLowerCase().includes(search.toLowerCase())
+              )
+            : mod.lessons,
+          isLessonFreeTrial
+        ),
       }))
       .filter((mod) => mod.lessons.length > 0);
 
@@ -162,11 +220,11 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              onClick={() => navigate('/courses')}
+              onClick={() => goBack('/courses')}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-indigo-300 hover:text-violet-700 dark:hover:text-white cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
-              Voltar para Meus Cursos
+              Voltar
             </button>
 
             <div className="relative w-full sm:w-72">
@@ -216,6 +274,7 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
                     onClick={() => {
                       setActiveLevelIndex(idx);
                       setOpenModuleId(null);
+                      syncCourseQueryParams(lvl.cefr, null);
                     }}
                     className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer ${
                       active
@@ -296,6 +355,62 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
             </div>
           </div>
 
+          {/* FREE LESSONS PINNED FIRST AT THE TOP */}
+          {freeTopLessons.length > 0 && (
+            <div className="rounded-2xl bg-white dark:bg-[#131645] border-2 border-emerald-400/50 dark:border-emerald-400/40 overflow-hidden shadow-md dark:shadow-xl">
+              <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500" />
+              <div className="p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display font-extrabold text-base text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    <span>Aulas Gratuitas — Comece Aqui no Topo ({freeTopLessons.length})</span>
+                  </h3>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-400/40">
+                    ACESSO IMEDIATO GRÁTIS
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {freeTopLessons.map((fl, fIdx) => {
+                    const done = completedSet.has(fl.id);
+                    const strip = getSubjectStripPalette(fl.theme || fl.grammarTopic, fIdx);
+                    return (
+                      <button
+                        key={`free-top-${fl.id}`}
+                        type="button"
+                        onClick={() => navigate(`/lesson/${fl.id}`)}
+                        className="rounded-xl bg-slate-50 dark:bg-[#0D1036] border border-slate-200 dark:border-indigo-400/25 hover:border-emerald-400 overflow-hidden text-left transition-all hover:-translate-y-0.5 cursor-pointer group flex flex-col justify-between"
+                      >
+                        <div className={`h-1.5 w-full bg-gradient-to-r ${strip.stripBg}`} />
+                        <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                              <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                                {fl.cefr} • Aula {fl.lessonNumber}
+                              </span>
+                              <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold truncate max-w-[130px] ${strip.badgeBg}`}>
+                                {fl.theme}
+                              </span>
+                            </div>
+                            <div className="font-display font-bold text-sm text-slate-900 dark:text-white mt-1.5 group-hover:text-emerald-700 dark:group-hover:text-emerald-300">
+                              {fl.title}
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-indigo-400/15 text-xs font-bold">
+                            <span className="text-slate-500 dark:text-indigo-300 truncate">{fl.grammarTopic}</span>
+                            <span className="text-emerald-600 dark:text-emerald-300 shrink-0">
+                              {done ? 'Revisar ✓' : 'Assistir →'}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Creator-Published Custom Lessons Routed Directly Into This Level & Category */}
           {filteredCustom.length > 0 && (
             <div className="rounded-2xl bg-white dark:bg-[#131645] border border-cyan-300 dark:border-cyan-400/35 border-t-4 border-t-cyan-500 p-5 shadow-md">
@@ -306,16 +421,17 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
                 {filteredCustom.length})
               </h3>
               <div className="space-y-2.5">
-                {filteredCustom.map((cl) => {
+                {filteredCustom.map((cl, cIdx) => {
                   const done = completedSet.has(cl.id);
                   const isFree = isLessonFreeTrial(cl);
                   const unlocked = hasFullAccess || isFree;
+                  const strip = getSubjectStripPalette(cl.theme || cl.grammarTopic, cIdx);
                   return (
                     <button
                       key={cl.id}
                       type="button"
                       onClick={() => navigate(`/lesson/${cl.id}`)}
-                      className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-[#0D1036] hover:bg-cyan-50 dark:hover:bg-cyan-500/15 border border-slate-200 dark:border-indigo-400/20 hover:border-cyan-400 px-4 py-3 transition-all cursor-pointer group"
+                      className={`w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-slate-50 dark:bg-[#0D1036] hover:bg-cyan-50 dark:hover:bg-cyan-500/15 border border-slate-200 dark:border-indigo-400/20 border-l-4 ${strip.cardBorder} hover:border-cyan-400 px-4 py-3 transition-all cursor-pointer group`}
                     >
                       <div className="flex items-start gap-3">
                         {done ? (
@@ -329,6 +445,9 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-cyan-700 dark:group-hover:text-cyan-200">
                               {cl.title}
+                            </span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${strip.badgeBg}`}>
+                              {cl.theme}
                             </span>
                             {isFree && !hasFullAccess && (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-400/35">
@@ -365,24 +484,36 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
             </div>
           )}
 
-          {/* Modules Accordion — Every Row Clickable Directly to /lesson/:id */}
+          {/* Modules Accordion — Exact Sequence (or Admin Custom Order) with Colorful Subject Strips */}
           <div className="space-y-3.5">
             {filteredModules.map((mod, idx) => {
               const isOpen = openModuleId ? openModuleId === mod.id : idx === 0;
               const modDone = mod.lessons.filter((l) => completedSet.has(l.id)).length;
+              const modStrip = getSubjectStripPalette(mod.theme || mod.title, idx);
               return (
                 <div
                   key={mod.id}
                   className="rounded-2xl bg-white dark:bg-[#131645] border border-slate-200 dark:border-indigo-400/25 overflow-hidden shadow-sm dark:shadow-lg"
                 >
+                  {/* Distinct Colored Subject Strip per Module */}
+                  <div className={`h-1.5 w-full bg-gradient-to-r ${modStrip.stripBg}`} />
                   <button
                     type="button"
-                    onClick={() => setOpenModuleId(isOpen ? '__none__' : mod.id)}
-                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50 dark:hover:bg-indigo-500/10 transition-colors cursor-pointer"
+                    onClick={() => {
+                      const nextOpen = isOpen ? '__none__' : mod.id;
+                      setOpenModuleId(nextOpen);
+                      syncCourseQueryParams(level.cefr, nextOpen);
+                    }}
+                    className={`w-full px-5 py-4 flex items-center justify-between gap-4 text-left ${modStrip.headerBg} hover:brightness-98 transition-colors cursor-pointer`}
                   >
                     <div>
-                      <div className={`text-xs font-mono font-bold uppercase ${lvlColor.accentText}`}>
-                        Módulo {mod.moduleNumber} • {modDone}/{mod.lessons.length} concluídas
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`text-xs font-mono font-bold uppercase ${modStrip.textAccent}`}>
+                          Módulo {mod.moduleNumber} • {modDone}/{mod.lessons.length} concluídas
+                        </span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${modStrip.badgeBg}`}>
+                          {mod.theme}
+                        </span>
                       </div>
                       <div className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white mt-0.5">
                         {mod.title}
@@ -396,16 +527,17 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
 
                   {isOpen && (
                     <div className="border-t border-slate-200 dark:border-indigo-400/20 divide-y divide-slate-100 dark:divide-indigo-400/15">
-                      {mod.lessons.map((lesson) => {
+                      {mod.lessons.map((lesson, lIdx) => {
                         const done = completedSet.has(lesson.id);
                         const isFree = isLessonFreeTrial(lesson);
                         const unlocked = hasFullAccess || isFree;
+                        const lessonStrip = getSubjectStripPalette(lesson.theme || lesson.grammarTopic, lIdx);
                         return (
                           <button
                             key={lesson.id}
                             type="button"
                             onClick={() => navigate(`/lesson/${lesson.id}`)}
-                            className="w-full text-left px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-violet-50/70 dark:hover:bg-[#0D1036]/80 transition-colors cursor-pointer group"
+                            className={`w-full text-left px-5 py-3.5 border-l-4 ${lessonStrip.cardBorder} flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-violet-50/70 dark:hover:bg-[#0D1036]/80 transition-colors cursor-pointer group`}
                           >
                             <div className="flex items-start gap-3">
                               {done ? (
@@ -419,6 +551,9 @@ export function CoursesCatalog({ slug }: { slug?: string }) {
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-violet-700 dark:group-hover:text-cyan-200">
                                     Aula {lesson.lessonNumber}: {lesson.title}
+                                  </span>
+                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${lessonStrip.badgeBg}`}>
+                                    {lesson.theme}
                                   </span>
                                   {isFree && !hasFullAccess && (
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-400/35">

@@ -299,7 +299,7 @@ export function SubscriptionPage({
               'Todos os 6 níveis CEFR (A1 ao C2 — 360 aulas)',
               'Business English, Biblical English e Kids English (90 aulas)',
               'Exames finais de 40 questões e certificados verificáveis em PDF',
-              'Assistente de IA, Flashcards SRS, Listening e Speaking Lab',
+              'Flashcards SRS, Listening, Reading, Writing e Speaking Lab (%)',
             ].map((item) => (
               <div key={item} className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />

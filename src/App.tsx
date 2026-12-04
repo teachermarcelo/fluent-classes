@@ -10,7 +10,6 @@ import { SkillsLabs } from './pages/SkillsLabs';
 import { AssessmentsPage } from './pages/AssessmentsPage';
 import { CertificatesPage } from './pages/CertificatesPage';
 import { KidsEnvironment } from './pages/KidsEnvironment';
-import { AiAssistantPage } from './pages/AiAssistantPage';
 import { SubscriptionPage } from './pages/SubscriptionPage';
 import { AccountSettingsPage } from './pages/AccountSettingsPage';
 import { AdminCommandCenter } from './pages/AdminCommandCenter';
@@ -71,7 +70,6 @@ function RouterView() {
   if (cleanPath === '/exams') return <AssessmentsPage />;
   if (cleanPath === '/certificates') return <CertificatesPage />;
   if (cleanPath === '/kids') return <KidsEnvironment />;
-  if (cleanPath === '/ai-assistant') return <AiAssistantPage />;
   if (cleanPath === '/checkout') return <SubscriptionPage autoCheckout />;
   if (cleanPath === '/subscription') return <SubscriptionPage />;
   if (cleanPath === '/payment/success') return <SubscriptionPage returnState="success" />;

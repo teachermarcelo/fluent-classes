@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState, useEffect } from 'react';
 import {
   Award,
   BookOpen,
-  Bot,
   Check,
   Crown,
   Eye,
@@ -139,7 +138,6 @@ export function AppLayout({ children, title, subtitle }: LayoutProps) {
     { path: '/exams', label: 'Simulados (CEFR)', icon: Target, dot: 'text-fuchsia-600 dark:text-fuchsia-300' },
     { path: '/certificates', label: 'Certificados', icon: Award, dot: 'text-yellow-600 dark:text-amber-300' },
     { path: '/kids', label: 'Kids English', icon: Smile, dot: 'text-pink-500 dark:text-pink-300' },
-    { path: '/ai-assistant', label: 'Assistente IA', icon: Bot, dot: 'text-teal-600 dark:text-teal-300' },
     { path: '/settings', label: 'Configurações', icon: Settings, dot: 'text-slate-500 dark:text-indigo-300' },
   ];
 

@@ -5,7 +5,6 @@ import {
   BookOpen,
   Calendar,
   Check,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -35,6 +34,11 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { isLessonFreeTrial, NORMALIZED_CEFR_LEVELS } from '../data/curriculum/lessonEngine';
+import {
+  applyModuleOrder,
+  getSubjectStripPalette,
+  sortLessonsFreeFirst,
+} from '../utils/courseOrdering';
 
 const CEFR_META: Record<
   string,
@@ -126,7 +130,7 @@ const CEFR_META: Record<
 };
 
 export function StudentDashboard() {
-  const { dashboard, customLessons, hasFullAccess, refreshDashboard, navigate } = useAuth();
+  const { dashboard, customLessons, moduleOrders, hasFullAccess, refreshDashboard, navigate } = useAuth();
   const carouselRef = useRef<HTMLDivElement>(null);
   const lessonsSectionRef = useRef<HTMLDivElement>(null);
   const [selectedCefr, setSelectedCefr] = useState<string>(dashboard?.profile.currentLevel || 'A1');
@@ -189,10 +193,14 @@ export function StudentDashboard() {
   const activeLevelObj =
     NORMALIZED_CEFR_LEVELS.find((l) => l.cefr === selectedCefr) || NORMALIZED_CEFR_LEVELS[0];
   const activeMeta = CEFR_META[activeLevelObj.cefr] || CEFR_META.A1;
+  const activeLevelModules = applyModuleOrder(activeLevelObj.modules, moduleOrders, activeLevelObj.id);
   const customForActiveLevel = customLessons.filter(
     (c) => (c.category || 'main_journey') === 'main_journey' && c.cefr === activeLevelObj.cefr
   );
-  const activeLevelLessons = [...activeLevelObj.modules.flatMap((m) => m.lessons), ...customForActiveLevel];
+  const activeLevelLessons = sortLessonsFreeFirst(
+    [...activeLevelModules.flatMap((m) => m.lessons), ...customForActiveLevel],
+    isLessonFreeTrial
+  );
   const doneInActiveLevel = activeLevelLessons.filter((l) => completedLessonIds.has(l.id)).length;
   const activeLevelPct = Math.round((doneInActiveLevel / Math.max(1, activeLevelLessons.length)) * 100);
 
@@ -691,22 +699,28 @@ export function StudentDashboard() {
                       </span>
                     </div>
                     <ul className="space-y-1">
-                      {activeLevelObj.modules.slice(0, 6).map((mod) => {
+                      {activeLevelModules.slice(0, 6).map((mod, mIdx) => {
                         const firstModLesson = mod.lessons[0];
+                        const modStrip = getSubjectStripPalette(mod.theme || mod.title, mIdx);
                         return (
                           <li key={mod.id}>
                             <button
                               type="button"
                               onClick={() =>
-                                firstModLesson
-                                  ? navigate(`/lesson/${firstModLesson.id}`)
-                                  : navigate(`/course/english-master-journey?level=${activeLevelObj.cefr}`)
+                                navigate(
+                                  `/course/english-master-journey?level=${activeLevelObj.cefr}&module=${mod.id}`
+                                )
+                              }
+                              onDoubleClick={() =>
+                                firstModLesson && navigate(`/lesson/${firstModLesson.id}`)
                               }
                               className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-white dark:hover:bg-indigo-500/20 text-left text-[12px] text-slate-700 dark:text-indigo-100/90 hover:text-violet-700 dark:hover:text-white transition-colors group cursor-pointer"
                             >
                               <span className="flex items-center gap-2 min-w-0">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0" />
-                                <span className="truncate font-medium">{mod.title}</span>
+                                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${modStrip.dotBg}`} />
+                                <span className="truncate font-medium">
+                                  M{mod.moduleNumber}. {mod.title}
+                                </span>
                               </span>
                               <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-indigo-300 group-hover:translate-x-0.5 transition-transform shrink-0" />
                             </button>
@@ -801,14 +815,16 @@ export function StudentDashboard() {
                   const isDone = completedLessonIds.has(lesson.id);
                   const isFree = isLessonFreeTrial(lesson);
                   const unlocked = hasFullAccess || isFree;
+                  const subjectStrip = getSubjectStripPalette(lesson.theme || lesson.grammarTopic, idx);
                   return (
                     <button
                       key={lesson.id}
                       type="button"
                       onClick={() => navigate(`/lesson/${lesson.id}`)}
-                      className="w-[178px] shrink-0 snap-start rounded-xl overflow-hidden bg-slate-50 dark:bg-white text-left shadow-md hover:shadow-xl hover:-translate-y-1 transition-all group cursor-pointer flex flex-col border border-slate-200 dark:border-white/20"
+                      className="w-[186px] shrink-0 snap-start rounded-xl overflow-hidden bg-slate-50 dark:bg-white text-left shadow-md hover:shadow-xl hover:-translate-y-1 transition-all group cursor-pointer flex flex-col border border-slate-200 dark:border-white/20"
                     >
-                      <div className="relative h-[96px] w-full overflow-hidden bg-[#1D215E]">
+                      <div className={`h-1.5 w-full bg-gradient-to-r ${subjectStrip.stripBg}`} />
+                      <div className="relative h-[92px] w-full overflow-hidden bg-[#1D215E]">
                         <LessonThumbnailArt
                           index={idx}
                           cefr={lesson.cefr}
@@ -854,8 +870,11 @@ export function StudentDashboard() {
                             {lesson.title}
                           </div>
                         </div>
-                        <div className="mt-1.5 text-[10px] font-medium text-slate-500 truncate">
-                          {lesson.grammarTopic}
+                        <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${subjectStrip.dotBg}`} />
+                          <span className="text-[10px] font-semibold text-slate-600 truncate">
+                            {lesson.theme || lesson.grammarTopic}
+                          </span>
                         </div>
                       </div>
                     </button>

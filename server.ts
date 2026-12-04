@@ -16,7 +16,21 @@ import {
 } from './src/data/curriculum/exams.ts';
 import { calculateNextSM2 } from './src/data/curriculum/lessonEngine.ts';
 
-const PORT = Number(process.env.PORT || 3000);
+function resolveServerPort(): number {
+  const idx = process.argv.findIndex((arg) => arg === '--port' || arg === '-p');
+  if (idx >= 0 && process.argv[idx + 1]) {
+    const cliPort = Number(process.argv[idx + 1]);
+    if (Number.isFinite(cliPort) && cliPort > 0) return cliPort;
+  }
+  const eqArg = process.argv.find((arg) => arg.startsWith('--port='));
+  if (eqArg) {
+    const cliPort = Number(eqArg.slice('--port='.length));
+    if (Number.isFinite(cliPort) && cliPort > 0) return cliPort;
+  }
+  return Number(process.env.PORT || 3000);
+}
+
+const PORT = resolveServerPort();
 const VERCEL_AUTO_URL = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   : process.env.VERCEL_URL
@@ -488,12 +502,22 @@ function getAdminSettingsObject() {
       map[r.key] = r.value_json;
     }
   }
+  const moduleOrdersRaw = map.module_orders;
+  const moduleOrders: Record<string, string[]> = {};
+  if (moduleOrdersRaw && typeof moduleOrdersRaw === 'object' && !Array.isArray(moduleOrdersRaw)) {
+    for (const [k, v] of Object.entries(moduleOrdersRaw as Record<string, unknown>)) {
+      if (Array.isArray(v)) {
+        moduleOrders[String(k)] = v.map(String).filter(Boolean).slice(0, 50);
+      }
+    }
+  }
   return {
     minExamPassScore: Number(map.min_exam_pass_score ?? 60),
     aiDailyLimit: Number(map.ai_daily_limit ?? 30),
     subscriptionGraceDays: Number(map.subscription_grace_days ?? 3),
     placementUnlocksLevel: Boolean(map.placement_unlocks_level ?? false),
     membershipPriceBrl: Number(map.membership_price_brl ?? 29.9),
+    moduleOrders,
   };
 }
 
@@ -1002,6 +1026,33 @@ export function createApiApp() {
     res.json({ profile: mapProfile(updated) });
   });
 
+  app.post('/api/auth/change-password', requireAuth, (req: AuthedRequest, res) => {
+    const { currentPassword, newPassword } = (req.body || {}) as {
+      currentPassword?: string;
+      newPassword?: string;
+    };
+    if (!currentPassword || !newPassword || newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({ error: 'Informe a senha atual e uma nova senha entre 6 e 128 caracteres.' });
+      return;
+    }
+    if (currentPassword === newPassword) {
+      res.status(400).json({ error: 'A nova senha deve ser diferente da senha atual.' });
+      return;
+    }
+    const row = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.authUser!.id) as
+      | { id: string; password_hash: string }
+      | undefined;
+    if (!row || !verifySecret(currentPassword, row.password_hash)) {
+      res.status(401).json({
+        error:
+          'Senha atual incorreta. Se você criou sua conta diretamente com o Google, acesse pelo botão Google ou entre em contato com o suporte.',
+      });
+      return;
+    }
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashSecret(newPassword), row.id);
+    res.json({ ok: true, message: 'Sua senha foi alterada com sucesso!' });
+  });
+
   function mapCustomLessonRow(r: Record<string, unknown>) {
     let focusVocab: unknown[] = [];
     let materials: unknown[] = [];
@@ -1114,8 +1165,10 @@ export function createApiApp() {
     const rows = db
       .prepare('SELECT * FROM custom_lessons WHERE is_published = 1 ORDER BY lesson_number ASC, updated_at DESC')
       .all() as Record<string, unknown>[];
+    const settings = getAdminSettingsObject();
     res.json({
       lessons: rows.map(mapCustomLessonRow),
+      moduleOrders: settings.moduleOrders,
     });
   });
 
@@ -3325,6 +3378,31 @@ Responda em Português Brasileiro com os exemplos e reescrita em Inglês.`;
     res.json({ settings: getAdminSettingsObject() });
   });
 
+  app.put('/api/admin/module-orders', requireAdmin, (req, res) => {
+    const { moduleOrders } = (req.body || {}) as { moduleOrders?: Record<string, unknown> };
+    if (!moduleOrders || typeof moduleOrders !== 'object' || Array.isArray(moduleOrders)) {
+      res.status(400).json({ error: 'Formato inválido para ordenação de módulos.' });
+      return;
+    }
+
+    const sanitized: Record<string, string[]> = {};
+    for (const [key, list] of Object.entries(moduleOrders)) {
+      const cleanKey = String(key || '').trim().slice(0, 64);
+      if (!cleanKey || !Array.isArray(list)) continue;
+      const cleanIds = Array.from(new Set(list.map((id) => String(id || '').trim()).filter(Boolean))).slice(0, 50);
+      if (cleanIds.length > 0) {
+        sanitized[cleanKey] = cleanIds;
+      }
+    }
+
+    const now = new Date().toISOString();
+    db.prepare(
+      'INSERT INTO admin_settings (key, value_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at'
+    ).run('module_orders', JSON.stringify(sanitized), now);
+
+    res.json({ ok: true, moduleOrders: getAdminSettingsObject().moduleOrders });
+  });
+
   // Ensure unmatched /api/* endpoints always return JSON 404 rather than HTML
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Rota da API não encontrada.' });
@@ -3340,7 +3418,10 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: process.env.DISABLE_HMR === 'true' ? false : undefined,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

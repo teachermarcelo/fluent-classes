@@ -1,15 +1,17 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   ApiError,
   apiRequest,
   getCachedDashboard,
+  getCachedModuleOrders,
   getSavedLastRoute,
   getStoredToken,
   getStoredViewAsStudent,
   getVaultCustomLessons,
   mergeCustomLessonSources,
   setCachedDashboard,
+  setCachedModuleOrders,
   setSavedLastRoute,
   setStoredToken,
   setStoredViewAsStudent,
@@ -30,6 +32,29 @@ function isAuthOnlyPath(routeStr: string): boolean {
   return AUTH_ONLY_PATHS.has(clean);
 }
 
+const SCROLL_SESSION_KEY = 'fluent_immersion_scroll_positions';
+
+function readStoredScrollPositions(): Record<string, number> {
+  try {
+    const raw = sessionStorage.getItem(SCROLL_SESSION_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredScrollPosition(key: string, y: number) {
+  try {
+    const current = readStoredScrollPositions();
+    current[key] = Math.max(0, Math.round(y));
+    const entries = Object.entries(current).slice(-60);
+    sessionStorage.setItem(SCROLL_SESSION_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function getInitialRoute(): string {
   const browserRoute = `${window.location.pathname}${window.location.search}` || '/';
   const hasSession = Boolean(getStoredToken());
@@ -42,7 +67,7 @@ function getInitialRoute(): string {
     const saved = getSavedLastRoute();
     if (saved && saved !== '/' && !isAuthOnlyPath(saved)) {
       try {
-        window.history.replaceState({}, '', saved);
+        window.history.replaceState(window.history.state || {}, '', saved);
       } catch {
         // ignore history errors
       }
@@ -55,12 +80,14 @@ function getInitialRoute(): string {
 interface AuthContextValue {
   route: string;
   navigate: (to: string) => void;
+  goBack: (fallbackRoute?: string) => void;
   token: string | null;
   firebaseUser: User | null;
   isFirebaseSynced: boolean;
   dashboard: DashboardPayload | null;
   profile: UserProfile | null;
   customLessons: LessonSeed[];
+  moduleOrders: Record<string, string[]>;
   loading: boolean;
   isRealAdmin: boolean;
   viewAsStudent: boolean;
@@ -92,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [customLessons, setCustomLessons] = useState<LessonSeed[]>(() =>
     mergeCustomLessonSources([getVaultCustomLessons()], false)
   );
+  const [moduleOrders, setModuleOrders] = useState<Record<string, string[]>>(() => getCachedModuleOrders());
   const [loading, setLoading] = useState<boolean>(() => {
     const hasTok = Boolean(getStoredToken());
     const hasCache = Boolean(getCachedDashboard());
@@ -103,25 +131,130 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
   const [checkoutBusy, setCheckoutBusy] = useState<boolean>(false);
 
-  const navigate = useCallback((to: string) => {
-    const current = `${window.location.pathname}${window.location.search}`;
-    if (to !== current) {
-      window.history.pushState({}, '', to);
-    }
-    setRoute(to);
-    if (getStoredToken() && !isAuthOnlyPath(to)) {
-      setSavedLastRoute(to);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const scrollByStateKeyRef = useRef<Map<string, number>>(new Map(Object.entries(readStoredScrollPositions())));
+  const activeStateKeyRef = useRef<string>('');
+
+  const getCurrentHistoryKey = useCallback((fallbackRoute?: string) => {
+    const st = window.history.state as { fiStateKey?: string } | null;
+    if (st?.fiStateKey) return st.fiStateKey;
+    return `route:${fallbackRoute || `${window.location.pathname}${window.location.search}` || '/'}`;
   }, []);
 
+  const saveCurrentScroll = useCallback(
+    (explicitRoute?: string) => {
+      const y = window.scrollY || 0;
+      const stateKey = activeStateKeyRef.current || getCurrentHistoryKey(explicitRoute);
+      const routeKey = `route:${explicitRoute || `${window.location.pathname}${window.location.search}` || '/'}`;
+      scrollByStateKeyRef.current.set(stateKey, y);
+      scrollByStateKeyRef.current.set(routeKey, y);
+      writeStoredScrollPosition(stateKey, y);
+      writeStoredScrollPosition(routeKey, y);
+    },
+    [getCurrentHistoryKey]
+  );
+
+  // Initialize manual scroll restoration and track active scroll position continuously
   useEffect(() => {
-    const onPop = () => {
+    try {
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual';
+      }
+      const existing = (window.history.state || {}) as { fiStateKey?: string; fiInternal?: boolean };
+      if (!existing.fiStateKey) {
+        const initKey = `fi_${Date.now()}_init`;
+        window.history.replaceState(
+          { ...existing, fiStateKey: initKey },
+          '',
+          `${window.location.pathname}${window.location.search}`
+        );
+        activeStateKeyRef.current = initKey;
+      } else {
+        activeStateKeyRef.current = existing.fiStateKey;
+      }
+    } catch {
+      // ignore history errors
+    }
+
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        saveCurrentScroll();
+      });
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [saveCurrentScroll]);
+
+  const navigate = useCallback(
+    (to: string) => {
+      const current = `${window.location.pathname}${window.location.search}`;
+      saveCurrentScroll(current);
+
+      if (to !== current) {
+        const nextKey = `fi_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        activeStateKeyRef.current = nextKey;
+        try {
+          window.history.pushState({ fiStateKey: nextKey, fiInternal: true }, '', to);
+        } catch {
+          // ignore history errors
+        }
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      setRoute(to);
+      if (getStoredToken() && !isAuthOnlyPath(to)) {
+        setSavedLastRoute(to);
+      }
+    },
+    [saveCurrentScroll]
+  );
+
+  const goBack = useCallback(
+    (fallbackRoute = '/dashboard') => {
+      saveCurrentScroll();
+      const st = window.history.state as { fiInternal?: boolean } | null;
+      if (st?.fiInternal && window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      navigate(fallbackRoute);
+    },
+    [navigate, saveCurrentScroll]
+  );
+
+  useEffect(() => {
+    const onPop = (ev: PopStateEvent) => {
       const nextRoute = `${window.location.pathname}${window.location.search}` || '/';
+      const st = (ev.state || {}) as { fiStateKey?: string };
+      const stateKey = st.fiStateKey || `route:${nextRoute}`;
+      activeStateKeyRef.current = stateKey;
+
+      const savedY =
+        scrollByStateKeyRef.current.get(stateKey) ??
+        scrollByStateKeyRef.current.get(`route:${nextRoute}`) ??
+        readStoredScrollPositions()[stateKey] ??
+        readStoredScrollPositions()[`route:${nextRoute}`] ??
+        0;
+
       setRoute(nextRoute);
       if (getStoredToken() && !isAuthOnlyPath(nextRoute)) {
         setSavedLastRoute(nextRoute);
       }
+
+      // Restore exact scroll offset once the target screen mounts
+      const restore = () => window.scrollTo({ top: savedY, behavior: 'auto' });
+      window.requestAnimationFrame(() => {
+        restore();
+        window.setTimeout(restore, 60);
+      });
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -164,8 +297,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshCustomLessons = useCallback(async () => {
     const [apiRes, cloudLessons] = await Promise.all([
-      apiRequest<{ lessons: LessonSeed[] }>('/api/custom-lessons', { token: null })
-        .then((d) => d.lessons || [])
+      apiRequest<{ lessons: LessonSeed[]; moduleOrders?: Record<string, string[]> }>('/api/custom-lessons', { token: null })
+        .then((d) => {
+          if (d.moduleOrders && typeof d.moduleOrders === 'object') {
+            setModuleOrders(d.moduleOrders);
+            setCachedModuleOrders(d.moduleOrders);
+          }
+          return d.lessons || [];
+        })
         .catch(() => [] as LessonSeed[]),
       fetchPublishedCustomLessonsFromFirestore().catch(() => [] as LessonSeed[]),
     ]);
@@ -186,6 +325,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await apiRequest<DashboardPayload>('/api/dashboard', { token: activeToken });
       setDashboard(data);
       setCachedDashboard(data);
+      if (data.adminSettings?.moduleOrders) {
+        setModuleOrders(data.adminSettings.moduleOrders);
+        setCachedModuleOrders(data.adminSettings.moduleOrders);
+      }
     } catch (err) {
       // Only clear the session if the server explicitly rejected the token (401/403).
       // Transient network hiccups or server restarts must NOT log the user out!
@@ -417,12 +560,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         route,
         navigate,
+        goBack,
         token,
         firebaseUser,
         isFirebaseSynced,
         dashboard,
         profile,
         customLessons,
+        moduleOrders,
         loading,
         isRealAdmin,
         viewAsStudent,
