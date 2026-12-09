@@ -187,19 +187,154 @@ export function extractLegacyInteractiveTriggers(rawHtml: string): string {
   );
 }
 
+export type BlockLinkType = 'link' | 'pdf' | 'video' | 'audio' | 'exercise';
+
+export interface BlockLinkItem {
+  id: string;
+  label: string;
+  url: string;
+  type: BlockLinkType;
+}
+
+const SAFE_NAMED_COLORS = new Set([
+  'black', 'white', 'red', 'blue', 'green', 'yellow', 'orange', 'purple',
+  'pink', 'gray', 'grey', 'navy', 'teal', 'cyan', 'magenta', 'gold',
+  'crimson', 'indigo', 'violet', 'emerald', 'amber', 'transparent', 'inherit',
+]);
+
+function isSafeCssColor(raw: string): boolean {
+  const val = raw.trim().toLowerCase();
+  if (!val || val.length > 48) return false;
+  if (SAFE_NAMED_COLORS.has(val)) return true;
+  if (/^#[0-9a-f]{3}([0-9a-f]{3})?([0-9a-f]{2})?$/i.test(val)) return true;
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/i.test(val)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Strictly allowlists safe typography and color CSS declarations only.
+ * Drops layout-hijacking, positioning, url(), expression(), and unknown properties.
+ */
+export function sanitizeInlineStyle(rawStyle?: string | null): string {
+  if (!rawStyle || typeof rawStyle !== 'string') return '';
+  const safeDecls: string[] = [];
+
+  for (const part of rawStyle.split(';')) {
+    const colonIdx = part.indexOf(':');
+    if (colonIdx <= 0) continue;
+    const prop = part.slice(0, colonIdx).trim().toLowerCase();
+    const val = part.slice(colonIdx + 1).trim();
+    if (!val || /url\s*\(|expression\s*\(|javascript:|import|@|<|>/i.test(val)) continue;
+
+    if (prop === 'color' || prop === 'background-color') {
+      if (isSafeCssColor(val)) {
+        safeDecls.push(`${prop}: ${val}`);
+      }
+    } else if (prop === 'font-weight') {
+      if (/^(normal|bold|bolder|lighter|[1-9]00)$/i.test(val)) {
+        safeDecls.push(`font-weight: ${val.toLowerCase()}`);
+      }
+    } else if (prop === 'font-size') {
+      const pxMatch = val.match(/^(\d{1,2}(?:\.\d+)?)\s*px$/i);
+      const remMatch = val.match(/^(\d(?:\.\d+)?)\s*rem$/i);
+      const emMatch = val.match(/^(\d(?:\.\d+)?)\s*em$/i);
+      if (pxMatch) {
+        const px = Math.min(36, Math.max(11, Number(pxMatch[1])));
+        safeDecls.push(`font-size: ${px}px`);
+      } else if (remMatch) {
+        const rem = Math.min(2.25, Math.max(0.75, Number(remMatch[1])));
+        safeDecls.push(`font-size: ${rem}rem`);
+      } else if (emMatch) {
+        const em = Math.min(2.25, Math.max(0.75, Number(emMatch[1])));
+        safeDecls.push(`font-size: ${em}em`);
+      }
+    } else if (prop === 'text-align') {
+      if (/^(left|center|right|justify)$/i.test(val)) {
+        safeDecls.push(`text-align: ${val.toLowerCase()}`);
+      }
+    } else if (prop === 'text-decoration') {
+      if (/^(none|underline|line-through)$/i.test(val)) {
+        safeDecls.push(`text-decoration: ${val.toLowerCase()}`);
+      }
+    } else if (prop === 'font-style') {
+      if (/^(normal|italic)$/i.test(val)) {
+        safeDecls.push(`font-style: ${val.toLowerCase()}`);
+      }
+    }
+  }
+
+  return safeDecls.join('; ');
+}
+
+let domPurifyHooksRegistered = false;
+
+function ensureDomPurifyHooks() {
+  if (domPurifyHooksRegistered || typeof DOMPurify.addHook !== 'function') return;
+  domPurifyHooksRegistered = true;
+
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    if (!(node instanceof Element)) return;
+
+    // 1. Strictly filter inline style declarations to safe typography/color properties only
+    if (node.hasAttribute('style')) {
+      const cleaned = sanitizeInlineStyle(node.getAttribute('style'));
+      if (cleaned) {
+        node.setAttribute('style', cleaned);
+      } else {
+        node.removeAttribute('style');
+      }
+    }
+
+    // 2. Enforce safe http/https URLs and safe tab isolation on all links
+    if (node.tagName === 'A') {
+      const href = node.getAttribute('href') || '';
+      if (!isSafeHttpUrl(href)) {
+        node.removeAttribute('href');
+      } else {
+        node.setAttribute('target', '_blank');
+        node.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
+
+    // 3. Enforce safe http/https URLs on embedded media sources
+    if (node.hasAttribute('src')) {
+      const src = node.getAttribute('src') || '';
+      if (!isSafeHttpUrl(src) && !src.startsWith('/')) {
+        node.removeAttribute('src');
+      }
+    }
+
+    // 4. Filter class attribute to safe internal formatting classes only
+    if (node.hasAttribute('class')) {
+      const safeClasses = (node.getAttribute('class') || '')
+        .split(/\s+/)
+        .filter((cls) => /^fi-[a-z0-9_-]{1,40}$/i.test(cls));
+      if (safeClasses.length > 0) {
+        node.setAttribute('class', safeClasses.join(' '));
+      } else {
+        node.removeAttribute('class');
+      }
+    }
+  });
+}
+
 /**
  * Sanitizes creator-supplied lesson HTML safely via DOMPurify, stripping scripts,
  * inline event handlers, and unsafe URI schemes while preserving rich formatting
+ * (colors, bold, strong, highlights, alignment, callouts, multiple links)
  * and safe native English TTS triggers (data-tts / data-tts-action / [tts ...]).
  */
 export function sanitizeLessonHtml(rawHtml?: string | null): string {
   if (!rawHtml || typeof rawHtml !== 'string') return '';
+  ensureDomPurifyHooks();
   const withLegacyConverted = extractLegacyInteractiveTriggers(rawHtml);
   const expanded = expandTtsShortcodes(withLegacyConverted);
   return DOMPurify.sanitize(expanded, {
     ALLOWED_TAGS: [
       'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr',
-      'strong', 'b', 'em', 'i', 'u', 's', 'mark', 'small', 'span', 'div', 'button',
+      'strong', 'b', 'em', 'i', 'u', 's', 'mark', 'small', 'span', 'div', 'button', 'font',
       'ul', 'ol', 'li', 'blockquote', 'pre', 'code',
       'table', 'thead', 'tbody', 'tr', 'th', 'td',
       'a', 'img', 'audio', 'video', 'source', 'figure', 'figcaption', 'details', 'summary',
@@ -207,13 +342,120 @@ export function sanitizeLessonHtml(rawHtml?: string | null): string {
     ],
     ALLOWED_ATTR: [
       'href', 'target', 'rel', 'src', 'alt', 'title', 'controls', 'width', 'height',
-      'class', 'colspan', 'rowspan', 'type',
+      'class', 'style', 'color', 'colspan', 'rowspan', 'type',
       'data-tts', 'data-tts-action', 'data-accent', 'data-rate', 'data-voice',
+      'data-block-links', 'data-link-type', 'data-callout',
     ],
     ALLOW_DATA_ATTR: false,
-    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input'],
-    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'style'],
+    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'textarea', 'svg', 'math'],
+    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'srcdoc'],
   });
+}
+
+/**
+ * Cleans rich text pasted from Word, Google Docs, PDFs, or another lesson while
+ * keeping bold, italic, underline, colors, headings, lists, and safe links.
+ */
+export function cleanPastedLessonHtml(rawHtml: string): string {
+  if (!rawHtml || typeof rawHtml !== 'string') return '';
+  // Strip Word/Google Docs XML comments and meta tags before sanitizing
+  const stripped = rawHtml
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<\/?(?:o:p|meta|link|title|head|html|body|xml)[^>]*>/gi, '');
+
+  // Convert legacy <font color="..."> tags to clean <span style="color: ...">
+  const normalizedFont = stripped.replace(
+    /<font([^>]*?)color\s*=\s*["']([^"']+)["']([^>]*)>([\s\S]*?)<\/font>/gi,
+    (_m, _b, colorVal: string, _a, inner: string) => {
+      const safe = isSafeCssColor(colorVal) ? colorVal.trim() : '';
+      return safe ? `<span style="color: ${safe}">${inner}</span>` : inner;
+    }
+  );
+
+  return sanitizeLessonHtml(normalizedFont).trim();
+}
+
+export function inferBlockLinkType(url: string, label = ''): BlockLinkType {
+  const u = (url || '').toLowerCase();
+  const l = (label || '').toLowerCase();
+  if (/\.pdf(\?|$)|apostila|ebook|e-book|slides|apresenta|pdf/.test(u + ' ' + l)) return 'pdf';
+  if (/youtu\.be|youtube\.com|vimeo\.com|\.(mp4|webm|mov)(\?|$)|v[ií]deo/.test(u + ' ' + l)) return 'video';
+  if (/\.(mp3|wav|ogg|m4a|aac)(\?|$)|spotify|soundcloud|podcast|[aá]udio/.test(u + ' ' + l)) return 'audio';
+  if (/wordwall|kahoot|quizlet|forms\.gle|docs\.google\.com\/forms|quiz|exerc|ativid|game|jogo/.test(u + ' ' + l)) {
+    return 'exercise';
+  }
+  return 'link';
+}
+
+const BLOCK_LINKS_REGEX = /<div\s+[^>]*data-block-links=["']true["'][^>]*>[\s\S]*?<\/div>\s*/gi;
+
+/**
+ * Splits a block's saved HTML into:
+ *  - bodyHtml: the teacher's formatted rich text / custom HTML
+ *  - links: structured list of optional multi-links attached to the block
+ */
+export function extractBlockLinksFromHtml(fullHtml?: string | null): {
+  bodyHtml: string;
+  links: BlockLinkItem[];
+} {
+  if (!fullHtml || typeof fullHtml !== 'string') {
+    return { bodyHtml: '', links: [] };
+  }
+
+  const links: BlockLinkItem[] = [];
+  const linkContainers = fullHtml.match(BLOCK_LINKS_REGEX) || [];
+
+  for (const container of linkContainers) {
+    const anchorMatches = container.matchAll(
+      /<a\s+([^>]+)>([\s\S]*?)<\/a>/gi
+    );
+    for (const match of anchorMatches) {
+      const attrs = match[1] || '';
+      const innerText = (match[2] || '').replace(/<[^>]+>/g, '').trim();
+      const hrefMatch = attrs.match(/href\s*=\s*["']([^"']+)["']/i);
+      const typeMatch = attrs.match(/data-link-type\s*=\s*["']([^"']+)["']/i);
+      const url = (hrefMatch?.[1] || '').trim();
+      if (!isSafeHttpUrl(url)) continue;
+      const rawType = (typeMatch?.[1] || '').toLowerCase();
+      const validType: BlockLinkType =
+        rawType === 'pdf' || rawType === 'video' || rawType === 'audio' || rawType === 'exercise' || rawType === 'link'
+          ? rawType
+          : inferBlockLinkType(url, innerText);
+      links.push({
+        id: `lnk-${links.length + 1}-${url.slice(-8).replace(/[^a-z0-9]/gi, '')}`,
+        label: innerText || url.replace(/^https?:\/\/(www\.)?/i, '').slice(0, 48),
+        url,
+        type: validType,
+      });
+    }
+  }
+
+  const bodyHtml = fullHtml.replace(BLOCK_LINKS_REGEX, '').trim();
+  return { bodyHtml, links };
+}
+
+/**
+ * Recombines a block's rich text HTML and optional multiple links into a single
+ * clean, Firestore/SQLite-compatible HTML string.
+ */
+export function mergeBlockHtmlAndLinks(bodyHtml: string, links: BlockLinkItem[]): string {
+  const cleanBody = (bodyHtml || '').trim();
+  const validLinks = (links || []).filter((l) => isSafeHttpUrl(l.url));
+  if (validLinks.length === 0) return cleanBody;
+
+  const linksMarkup = validLinks
+    .map((l) => {
+      const safeLabel = escapeHtmlAttr((l.label || l.url).trim());
+      const safeUrl = escapeHtmlAttr(l.url.trim());
+      const safeType = l.type || inferBlockLinkType(l.url, l.label);
+      return `<a class="fi-block-link-card" data-link-type="${safeType}" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeLabel}</a>`;
+    })
+    .join('');
+
+  const linksContainer = `<div class="fi-block-links" data-block-links="true">${linksMarkup}</div>`;
+  return cleanBody ? `${cleanBody}\n${linksContainer}` : linksContainer;
 }
 
 export type BulkCreateMode = 'complete' | 'json' | 'topics' | 'youtube' | 'links' | 'html';

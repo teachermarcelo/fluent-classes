@@ -84,6 +84,7 @@ import {
   BULK_PROMPT_TEMPLATES,
   BULK_SAMPLE_JSON,
   BULK_SAMPLE_TXT,
+  extractBlockLinksFromHtml,
   formatQuizLines,
   formatSpeakingLines,
   formatVocabLines,
@@ -97,6 +98,7 @@ import {
   type BulkCreateMode,
   type BulkLessonDraft,
 } from '../utils/mediaSanitizer';
+import { RichTextVisualEditor } from '../components/RichTextVisualEditor';
 import { LessonPlayer } from './LessonPlayer';
 
 type AdminTab = 'overview' | 'students' | 'content' | 'payments' | 'settings';
@@ -480,6 +482,7 @@ export function AdminCommandCenter() {
     exercises: false,
   });
   const [savingSingle, setSavingSingle] = useState(false);
+  const [generalHtmlMode, setGeneralHtmlMode] = useState<'visual' | 'html'>('visual');
 
   // Bulk Creator State + Prompt Template + File Upload (auto-persisted draft across reloads)
   const [bulkMode, setBulkMode] = useState<BulkCreateMode>('complete');
@@ -1536,6 +1539,9 @@ export function AdminCommandCenter() {
                     const isExpanded = expandedBlocks[blockKey];
                     const blockClips = singleForm.ttsAudios.filter((c) => c.section === blockKey);
                     const blockHtmlValue = singleForm.sectionHtml[blockKey] || '';
+                    const parsedBlockRich = extractBlockLinksFromHtml(blockHtmlValue);
+                    const blockHasText = parsedBlockRich.bodyHtml.trim().length > 0;
+                    const blockLinksCount = parsedBlockRich.links.length;
 
                     const suggestedBlockText = (() => {
                       if (blockKey === 'reading') return singleForm.readingText.trim();
@@ -1606,9 +1612,14 @@ export function AdminCommandCenter() {
                                     TTS ({blockClips.length})
                                   </span>
                                 )}
-                                {blockHtmlValue.trim().length > 0 && (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-400/15 text-amber-200 border border-amber-400/30">
-                                    HTML
+                                {blockHasText && (
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/35">
+                                    Texto / HTML
+                                  </span>
+                                )}
+                                {blockLinksCount > 0 && (
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35">
+                                    Links ({blockLinksCount})
                                   </span>
                                 )}
                               </div>
@@ -1732,35 +1743,73 @@ export function AdminCommandCenter() {
                                     />
                                   </div>
                                 </div>
-                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                <div className="space-y-3">
                                   <div>
-                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                                       <label className="text-[11px] font-semibold text-indigo-200 flex items-center gap-1.5">
                                         <Code2 className="w-3.5 h-3.5 text-amber-300" />
-                                        HTML Geral da Aula (aceita [tts text="..." accent="en-US"])
+                                        Texto Formatado / HTML Geral da Aula (cores, negrito, forte, colar texto e TTS)
                                       </label>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setSingleForm((p) => ({
-                                            ...p,
-                                            htmlContent: `${p.htmlContent}${p.htmlContent.trim() ? '\n' : ''}<p>[tts text="Hello! Welcome to this English lesson." accent="en-US" label="Ouvir em Inglês (US)"]</p>`,
-                                          }))
-                                        }
-                                        className="px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-[10px] font-bold text-cyan-200 cursor-pointer"
-                                      >
-                                        + Botão TTS
-                                      </button>
+                                      <div className="flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => setGeneralHtmlMode('visual')}
+                                          className={`px-2.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                                            generalHtmlMode === 'visual'
+                                              ? 'bg-fuchsia-500/25 border-fuchsia-400/50 text-fuchsia-100'
+                                              : 'bg-[#080A26] border-indigo-400/25 text-indigo-300'
+                                          }`}
+                                        >
+                                          Editor Visual
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setGeneralHtmlMode('html')}
+                                          className={`px-2.5 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                                            generalHtmlMode === 'html'
+                                              ? 'bg-amber-500/25 border-amber-400/50 text-amber-100'
+                                              : 'bg-[#080A26] border-indigo-400/25 text-indigo-300'
+                                          }`}
+                                        >
+                                          Código HTML
+                                        </button>
+                                        {generalHtmlMode === 'html' && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setSingleForm((p) => ({
+                                                ...p,
+                                                htmlContent: `${p.htmlContent}${p.htmlContent.trim() ? '\n' : ''}<p>[tts text="Hello! Welcome to this English lesson." accent="en-US" label="Ouvir em Inglês (US)"]</p>`,
+                                              }))
+                                            }
+                                            className="px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-[10px] font-bold text-cyan-200 cursor-pointer"
+                                          >
+                                            + Botão TTS
+                                          </button>
+                                        )}
+                                      </div>
                                     </div>
-                                    <textarea
-                                      rows={4}
-                                      value={singleForm.htmlContent}
-                                      onChange={(e) => setSingleForm((p) => ({ ...p, htmlContent: e.target.value }))}
-                                      placeholder='<h3>Resumo Visual</h3><p>Tabelas, listas e botões TTS: [tts text="Good morning!" accent="en-US" label="Ouvir"]</p>'
-                                      className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 font-mono text-xs text-cyan-200"
-                                    />
+                                    {generalHtmlMode === 'visual' ? (
+                                      <RichTextVisualEditor
+                                        value={singleForm.htmlContent}
+                                        onChange={(nextHtml) =>
+                                          setSingleForm((p) => ({ ...p, htmlContent: nextHtml }))
+                                        }
+                                        suggestedEnglishSample={singleForm.title}
+                                        minHeightClass="min-h-[140px]"
+                                        placeholder="Cole aqui o texto geral da aula ou formate com negrito, FORTE, cores, marca-texto, listas, caixas de dica e links..."
+                                      />
+                                    ) : (
+                                      <textarea
+                                        rows={5}
+                                        value={singleForm.htmlContent}
+                                        onChange={(e) => setSingleForm((p) => ({ ...p, htmlContent: e.target.value }))}
+                                        placeholder='<h3>Resumo Visual</h3><p>Tabelas, listas e botões TTS: [tts text="Good morning!" accent="en-US" label="Ouvir"]</p>'
+                                        className="w-full px-3 py-2 rounded-xl bg-[#080A26] border border-indigo-400/30 font-mono text-xs text-cyan-200"
+                                      />
+                                    )}
                                   </div>
-                                  <div className="space-y-2.5">
+                                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                                     <div>
                                       <label className="block text-[11px] font-semibold text-indigo-200 mb-1">
                                         Objetivos da Aula (1 por linha)

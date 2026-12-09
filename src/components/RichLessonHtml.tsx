@@ -3,20 +3,31 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ExternalLink,
+  FileText,
+  Gamepad2,
   GraduationCap,
   Headphones,
   Lightbulb,
+  Link2,
   MessageSquare,
   Mic,
+  Music,
   Pause,
   PenTool,
   Play,
   Sparkles,
   Square,
+  Video,
   Volume2,
 } from 'lucide-react';
 import type { TtsAudioClip } from '../types/lms';
-import { sanitizeLessonHtml } from '../utils/mediaSanitizer';
+import {
+  extractBlockLinksFromHtml,
+  sanitizeLessonHtml,
+  type BlockLinkItem,
+  type BlockLinkType,
+} from '../utils/mediaSanitizer';
 import {
   parseDialogueSegments,
   pauseSpeech,
@@ -378,10 +389,29 @@ function extractInteractiveSectionData(
       }
     }
 
+    // Preserve teacher-formatted rich text (custom colors, highlights, extra-strong, callouts, inline links)
+    const hasCustomRichFormatting =
+      el.hasAttribute('style') ||
+      el.hasAttribute('data-callout') ||
+      el.classList.contains('fi-callout-tip') ||
+      el.classList.contains('fi-callout-warn') ||
+      el.classList.contains('fi-callout-grammar') ||
+      Boolean(
+        el.querySelector(
+          'span[style], font, a, mark, .fi-strong-extra, .fi-highlight, .fi-callout-tip, .fi-callout-warn, .fi-callout-grammar'
+        )
+      );
+
     // Case C: English phrase in <strong>/<b> + Portuguese translation + optional Listen button
     // (Directly fixes "How old are you?Quantos anos você tem? 🔊 Listen"!)
-    if (strongEl && (tag === 'div' || tag === 'p' || tag === 'li') && !el.querySelector('table')) {
+    if (
+      strongEl &&
+      !hasCustomRichFormatting &&
+      (tag === 'div' || tag === 'p' || tag === 'li') &&
+      !el.querySelector('table')
+    ) {
       const strongText = cleanAudioButtonNoise(strongEl.textContent || '');
+      const startsWithStrong = rawText.startsWith(strongText);
       const clone = el.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('button').forEach((b) => b.remove());
       const firstStrong = clone.querySelector('strong, b');
@@ -403,7 +433,12 @@ function extractInteractiveSectionData(
         }
       }
 
-      if (strongText && (hasAudioCue || nextHasAudio || restText)) {
+      const strongLooksEnglish = Boolean(strongText) && !isLikelyPortuguese(strongText);
+      if (
+        strongText &&
+        startsWithStrong &&
+        (hasAudioCue || nextHasAudio || (strongLooksEnglish && Boolean(restText)))
+      ) {
         const speakableEn = explicitTtsEl?.getAttribute('data-tts')?.trim() || strongText;
         allEnglishLines.push(speakableEn);
         items.push({
@@ -550,13 +585,109 @@ export const RichLessonHtml: React.FC<RichLessonHtmlProps> = ({ html, className 
   const [practicedIds, setPracticedIds] = useState<Record<string, boolean>>({});
   const [studentAnswers, setStudentAnswers] = useState<Record<string, string>>({});
 
-  const sanitized = useMemo(() => sanitizeLessonHtml(html), [html]);
+  const { bodyHtml, links: blockLinks } = useMemo(
+    () => extractBlockLinksFromHtml(html),
+    [html]
+  );
+  const sanitized = useMemo(() => sanitizeLessonHtml(bodyHtml), [bodyHtml]);
   const sections = useMemo(() => parseInteractiveHtmlSections(sanitized), [sanitized]);
 
-  if (!sanitized) return null;
+  if (!sanitized && blockLinks.length === 0) return null;
 
   const totalInteractiveItems = sections.reduce((acc, s) => acc + s.items.length, 0);
+  const hasAnyAudioTrigger =
+    totalInteractiveItems > 0 ||
+    sanitized.includes('data-tts=') ||
+    sections.some((s) => s.allEnglishLines.length > 0);
   const practicedCount = Object.values(practicedIds).filter(Boolean).length;
+
+  const linkMetaMap: Record<
+    BlockLinkType,
+    { label: string; icon: React.ComponentType<{ className?: string }>; cardCls: string; badgeCls: string }
+  > = {
+    pdf: {
+      label: 'PDF / Apostila',
+      icon: FileText,
+      cardCls:
+        'bg-rose-50/70 dark:bg-rose-500/10 border-rose-200 dark:border-rose-400/30 hover:border-rose-400',
+      badgeCls: 'text-rose-700 dark:text-rose-300',
+    },
+    video: {
+      label: 'Vídeo / YouTube',
+      icon: Video,
+      cardCls:
+        'bg-sky-50/70 dark:bg-sky-500/10 border-sky-200 dark:border-sky-400/30 hover:border-sky-400',
+      badgeCls: 'text-sky-700 dark:text-sky-300',
+    },
+    audio: {
+      label: 'Áudio / Podcast',
+      icon: Music,
+      cardCls:
+        'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-400/30 hover:border-emerald-400',
+      badgeCls: 'text-emerald-700 dark:text-emerald-300',
+    },
+    exercise: {
+      label: 'Exercício / Quiz',
+      icon: Gamepad2,
+      cardCls:
+        'bg-amber-50/70 dark:bg-amber-500/10 border-amber-200 dark:border-amber-400/30 hover:border-amber-400',
+      badgeCls: 'text-amber-800 dark:text-amber-300',
+    },
+    link: {
+      label: 'Link / Recurso',
+      icon: Link2,
+      cardCls:
+        'bg-violet-50/70 dark:bg-violet-500/10 border-violet-200 dark:border-violet-400/30 hover:border-violet-400',
+      badgeCls: 'text-violet-700 dark:text-violet-300',
+    },
+  };
+
+  const renderBlockLinksGrid = (items: BlockLinkItem[]) => {
+    if (!items.length) return null;
+    return (
+      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-400/30 bg-emerald-50/40 dark:bg-[#0D1A38] p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+            <Link2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Links & Recursos Extras</span>
+            <span className="text-[11px] font-normal text-slate-500 dark:text-indigo-300/80">
+              · {items.length} {items.length === 1 ? 'link' : 'links'}
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {items.map((lnk) => {
+            const meta = linkMetaMap[lnk.type] || linkMetaMap.link;
+            const LinkIcon = meta.icon;
+            return (
+              <a
+                key={lnk.id}
+                href={lnk.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 transition-all group ${meta.cardCls}`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className={`shrink-0 ${meta.badgeCls}`}>
+                    <LinkIcon className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate group-hover:underline">
+                      {lnk.label}
+                    </div>
+                    <div className={`text-[11px] font-medium truncate ${meta.badgeCls}`}>
+                      {meta.label}
+                    </div>
+                  </div>
+                </div>
+                <ExternalLink className="w-4 h-4 text-slate-400 dark:text-indigo-300 group-hover:text-slate-900 dark:group-hover:text-white shrink-0" />
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   const markPracticed = (id: string) => {
     setPracticedIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -693,31 +824,42 @@ export const RichLessonHtml: React.FC<RichLessonHtmlProps> = ({ html, className 
     [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-slate-900 dark:[&_h2]:text-white
     [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-sky-700 dark:[&_h3]:text-[#38BDF8]
     [&_p]:text-slate-700 dark:[&_p]:text-[#CBD5F5]
-    [&_strong]:text-slate-950 dark:[&_strong]:text-white [&_strong]:font-bold [&_strong]:cursor-pointer hover:[&_strong]:text-violet-700 dark:hover:[&_strong]:text-amber-300
+    [&_strong]:font-bold [&_strong]:cursor-pointer hover:[&_strong]:text-violet-700 dark:hover:[&_strong]:text-amber-300
+    [&_.fi-strong-extra]:font-black [&_.fi-strong-extra]:tracking-tight
+    [&_.fi-highlight]:px-1 [&_.fi-highlight]:py-0.5 [&_.fi-highlight]:rounded
+    [&_.fi-callout-tip]:rounded-xl [&_.fi-callout-tip]:border [&_.fi-callout-tip]:border-emerald-300 dark:[&_.fi-callout-tip]:border-emerald-400/35 [&_.fi-callout-tip]:bg-emerald-50 dark:[&_.fi-callout-tip]:bg-emerald-500/15 [&_.fi-callout-tip]:px-4 [&_.fi-callout-tip]:py-3 [&_.fi-callout-tip]:text-emerald-950 dark:[&_.fi-callout-tip]:text-emerald-100
+    [&_.fi-callout-warn]:rounded-xl [&_.fi-callout-warn]:border [&_.fi-callout-warn]:border-rose-300 dark:[&_.fi-callout-warn]:border-rose-400/35 [&_.fi-callout-warn]:bg-rose-50 dark:[&_.fi-callout-warn]:bg-rose-500/15 [&_.fi-callout-warn]:px-4 [&_.fi-callout-warn]:py-3 [&_.fi-callout-warn]:text-rose-950 dark:[&_.fi-callout-warn]:text-rose-100
+    [&_.fi-callout-grammar]:rounded-xl [&_.fi-callout-grammar]:border [&_.fi-callout-grammar]:border-indigo-300 dark:[&_.fi-callout-grammar]:border-indigo-400/40 [&_.fi-callout-grammar]:bg-indigo-50 dark:[&_.fi-callout-grammar]:bg-indigo-500/15 [&_.fi-callout-grammar]:px-4 [&_.fi-callout-grammar]:py-3 [&_.fi-callout-grammar]:text-indigo-950 dark:[&_.fi-callout-grammar]:text-indigo-100
     [&_mark]:bg-amber-200/80 dark:[&_mark]:bg-amber-400/25 [&_mark]:text-amber-950 dark:[&_mark]:text-amber-200 [&_mark]:px-1.5 [&_mark]:py-0.5 [&_mark]:rounded [&_mark]:font-semibold [&_mark]:cursor-pointer
     [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1.5
     [&_blockquote]:rounded-xl [&_blockquote]:bg-violet-50 dark:[&_blockquote]:bg-violet-500/10 [&_blockquote]:border [&_blockquote]:border-violet-200 dark:[&_blockquote]:border-violet-400/30 [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:italic [&_blockquote]:text-violet-900 dark:[&_blockquote]:text-violet-200
     [&_table]:w-full [&_table]:border-collapse [&_table]:rounded-xl [&_table]:overflow-hidden
     [&_th]:border [&_th]:border-slate-200 dark:[&_th]:border-[#2C2C54] [&_th]:bg-indigo-50 dark:[&_th]:bg-[#141438] [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-bold [&_th]:text-slate-900 dark:[&_th]:text-white
     [&_td]:border [&_td]:border-slate-200 dark:[&_td]:border-[#2C2C54] [&_td]:px-3 [&_td]:py-2
-    [&_a]:text-sky-600 dark:[&_a]:text-[#38BDF8] [&_a]:underline
+    [&_a]:text-sky-600 dark:[&_a]:text-[#38BDF8] [&_a]:underline [&_a]:font-semibold
     [&_button]:inline-flex [&_button]:items-center [&_button]:gap-1.5 [&_button]:rounded-lg [&_button]:border [&_button]:border-sky-300 dark:[&_button]:border-[#38BDF8]/40 [&_button]:bg-sky-50 dark:[&_button]:bg-[#0C2542] [&_button]:px-2.5 [&_button]:py-1 [&_button]:mx-0.5 [&_button]:text-xs [&_button]:font-semibold [&_button]:text-sky-800 dark:[&_button]:text-[#E0F2FE] [&_button]:transition hover:[&_button]:bg-sky-100 dark:hover:[&_button]:bg-[#0EA5E9]/30 [&_button]:cursor-pointer
     [&_span[data-tts]]:inline-flex [&_span[data-tts]]:items-center [&_span[data-tts]]:gap-1 [&_span[data-tts]]:rounded-lg [&_span[data-tts]]:border [&_span[data-tts]]:border-sky-300 dark:[&_span[data-tts]]:border-[#38BDF8]/40 [&_span[data-tts]]:bg-sky-50 dark:[&_span[data-tts]]:bg-[#0C2542] [&_span[data-tts]]:px-2 [&_span[data-tts]]:py-0.5 [&_span[data-tts]]:text-xs [&_span[data-tts]]:font-semibold [&_span[data-tts]]:text-sky-800 dark:[&_span[data-tts]]:text-[#E0F2FE] [&_span[data-tts]]:cursor-pointer`;
 
-  // If DOM parsing yielded no sections (SSR or plain fragment), render with interactive click delegation
+  // If DOM parsing yielded no sections (plain text fragment or only links), render directly + link cards
   if (sections.length === 0) {
     return (
-      <div
-        onClick={(e) => handleFallbackHtmlClick(e)}
-        className={`${richProseClasses} ${className}`}
-        dangerouslySetInnerHTML={{ __html: sanitized }}
-      />
+      <div className={`space-y-4 ${className}`}>
+        {sanitized && (
+          <div
+            onClick={(e) => handleFallbackHtmlClick(e)}
+            className={richProseClasses}
+            dangerouslySetInnerHTML={{ __html: sanitized }}
+          />
+        )}
+        {renderBlockLinksGrid(blockLinks)}
+      </div>
     );
   }
 
   return (
     <div className={`space-y-4 ${className}`}>
-      {/* Interactive Global Audio & Practice Control Strip */}
+      {/* Interactive Global Audio & Practice Control Strip (shown when block contains speakable content) */}
+      {hasAnyAudioTrigger && (
       <div className="rounded-xl border border-slate-200 dark:border-indigo-400/25 bg-slate-50/90 dark:bg-[#0A0E30] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-white">
@@ -768,6 +910,7 @@ export const RichLessonHtml: React.FC<RichLessonHtmlProps> = ({ html, className 
           )}
         </div>
       </div>
+      )}
 
       {/* Distinct Color-Coded Section Cards */}
       {sections.map((section) => {
@@ -1052,6 +1195,7 @@ export const RichLessonHtml: React.FC<RichLessonHtmlProps> = ({ html, className 
           </section>
         );
       })}
+      {renderBlockLinksGrid(blockLinks)}
     </div>
   );
 };
