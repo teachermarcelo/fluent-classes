@@ -65,6 +65,11 @@ export interface GrammarRule {
   affirmative: string[];
   negative: string[];
   interrogative: string[];
+  commonMistake?: {
+    wrongEn: string;
+    rightEn: string;
+    tipPt: string;
+  };
   exercises: {
     id: string;
     prompt: string;
@@ -88,11 +93,23 @@ export interface ReadingLabContent {
   }[];
 }
 
+export interface ListeningClozeItem {
+  id: string;
+  beforeBlank: string;
+  afterBlank: string;
+  answer: string;
+  fullSentence: string;
+}
+
 export interface ListeningLabContent {
   title: string;
   contextPt: string;
   scriptEn: string;
   speakerVoiceHint?: 'female' | 'male';
+  clozeChallenge?: {
+    wordBank: string[];
+    items: ListeningClozeItem[];
+  };
   questions: {
     id: string;
     question: string;
@@ -100,6 +117,14 @@ export interface ListeningLabContent {
     correctAnswer: string;
     explanationPt: string;
   }[];
+}
+
+export interface SpeakingFreePrompt {
+  id: string;
+  questionEn: string;
+  questionPt: string;
+  starterEn: string;
+  targetWords: string[];
 }
 
 export interface SpeakingLabContent {
@@ -114,6 +139,7 @@ export interface SpeakingLabContent {
     partnerLineEn: string;
     suggestedResponseEn: string;
   };
+  freeProductionPrompts?: SpeakingFreePrompt[];
 }
 
 export interface WritingLabContent {
@@ -123,6 +149,40 @@ export interface WritingLabContent {
   minWords: number;
   rubricCriteriaPt: string[];
   modelAnswerEn: string;
+  sentenceStarters?: string[];
+  targetWords?: string[];
+}
+
+export interface SentenceBuilderItem {
+  id: string;
+  translationPt: string;
+  targetSentence: string;
+  scrambledWords: string[];
+}
+
+export interface WordBankClozeItem {
+  id: string;
+  beforeBlank: string;
+  afterBlank: string;
+  correctWord: string;
+  hintPt: string;
+  fullSentence: string;
+}
+
+export interface DictationChallengeItem {
+  id: string;
+  audioText: string;
+  hintPt: string;
+}
+
+export interface LessonActivitiesPack {
+  sentenceBuilders: SentenceBuilderItem[];
+  matchingPairs: { id: string; leftEn: string; rightPt: string; ipa?: string }[];
+  wordBankCloze: {
+    wordBank: string[];
+    items: WordBankClozeItem[];
+  };
+  dictationItems: DictationChallengeItem[];
 }
 
 export interface InteractiveActivity {
@@ -271,6 +331,8 @@ export interface FullLesson {
     options: string[];
     correctAnswer: string;
     feedbackPt: string;
+    activationHookPt?: string;
+    activationChoicesPt?: string[];
   };
   vocabulary: VocabularyItem[];
   reading: ReadingLabContent;
@@ -279,6 +341,7 @@ export interface FullLesson {
   speaking: SpeakingLabContent;
   writing: WritingLabContent;
   interactive: InteractiveActivity;
+  activitiesPack?: LessonActivitiesPack;
   quiz: QuizQuestion[];
   summaryPt: string[];
   kidsSongLyric?: string;

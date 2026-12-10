@@ -55,6 +55,16 @@ import {
   usePronunciationEvaluator,
   useVoiceRecorder,
 } from '../utils/speech';
+import {
+  FullActivitiesArena,
+  InteractiveReadingHighlighter,
+  LessonPedagogicalJourneyBar,
+  ListeningClozeDrill,
+  SpeakingProductionStudio,
+  VocabQuickMatchDrill,
+  WarmUpActivationCard,
+  WritingProductionScaffold,
+} from '../components/LessonActivityBlocks';
 import lessonTeacherImg from '../assets/images/lesson_teacher_preview_1795868426968.jpg';
 
 type ActivityKey =
@@ -618,6 +628,14 @@ export function LessonPlayer({
         );
       })()}
 
+      {/* 4-STAGE PEDAGOGICAL JOURNEY BAR: Ativação -> Apresentação -> Atividades -> Produção */}
+      <LessonPedagogicalJourneyBar
+        activeKey={activeKey}
+        completedKeys={completedActivities}
+        visibleKeys={visibleActivities.map((a) => a.key)}
+        onSelectSection={(k) => void persistActivity(k)}
+      />
+
       {completionBanner && (
         <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/40 px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm text-emerald-900 dark:text-emerald-100">
           <div className="flex items-center gap-2.5">
@@ -726,8 +744,10 @@ export function LessonPlayer({
                   </div>
                 )}
 
-                {/* Lesson Intro, Collapsible Transcription & Optional Sanitized HTML */}
+                {/* Lesson Warm-Up (Ativação), Intro, Collapsible Transcription & Optional Sanitized HTML */}
                 <div className="p-5 sm:p-6 space-y-4">
+                  <WarmUpActivationCard key={lesson.id} lesson={lesson} />
+
                   <p className="text-sm text-slate-700 dark:text-indigo-100/90 leading-relaxed">{lesson.introductionPt}</p>
 
                   {/* Transcription Accordion */}
@@ -801,26 +821,11 @@ export function LessonPlayer({
 
                 <div className="p-6 space-y-5">
                   <div className="rounded-2xl bg-sky-50/50 dark:bg-[#0D1036] border border-sky-200 dark:border-sky-400/25 p-5 space-y-4">
-                    <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>Dica: clique em qualquer frase abaixo para ouvir a pronúncia isolada</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 leading-relaxed">
-                      {lesson.reading.passageEn
-                        .split(/(?<=[.!?])\s+/)
-                        .filter(Boolean)
-                        .map((sentence, sIdx) => (
-                          <button
-                            key={sIdx}
-                            type="button"
-                            onClick={() => speakEnglish(sentence, 0.92)}
-                            className="text-left text-base sm:text-lg text-slate-900 dark:text-white hover:bg-sky-200/70 dark:hover:bg-sky-500/25 rounded-lg px-1.5 py-0.5 transition-colors cursor-pointer"
-                            title="Clique para ouvir esta frase em inglês"
-                          >
-                            {sentence}
-                          </button>
-                        ))}
-                    </div>
+                    <InteractiveReadingHighlighter
+                      key={lesson.id}
+                      passageEn={lesson.reading.passageEn}
+                      vocabulary={lesson.vocabulary}
+                    />
                     {showReadingPt && (
                       <p className="text-sm text-slate-600 dark:text-indigo-200/85 pt-4 border-t border-sky-200 dark:border-indigo-400/20 leading-relaxed whitespace-pre-line">
                         {lesson.reading.translationPt}
@@ -978,6 +983,10 @@ export function LessonPlayer({
                       )}
                     </div>
                   </div>
+
+                  {lesson.listening.clozeChallenge && lesson.listening.clozeChallenge.items.length > 0 && (
+                    <ListeningClozeDrill key={lesson.id} cloze={lesson.listening.clozeChallenge} />
+                  )}
 
                   <div className="space-y-3.5">
                     {lesson.listening.questions.map((q) => {
@@ -1158,6 +1167,9 @@ export function LessonPlayer({
                       );
                     })}
                   </div>
+
+                  {/* Role-Play + Free Oral Production Studio */}
+                  <SpeakingProductionStudio key={lesson.id} lesson={lesson} speechEval={speechEval} />
                 </div>
               </div>
             )}
@@ -1176,6 +1188,14 @@ export function LessonPlayer({
                 </div>
 
                 <div className="p-6 space-y-4">
+                  <WritingProductionScaffold
+                    writing={lesson.writing}
+                    writingText={writingText}
+                    wordCount={wordCount}
+                    onInsertStarter={(starter) =>
+                      setWritingText((prev) => (prev.trim() ? `${prev.trim()} ${starter}` : starter))
+                    }
+                  />
                   <textarea
                     rows={6}
                     value={writingText}
@@ -1308,6 +1328,42 @@ export function LessonPlayer({
                     </div>
                   </div>
 
+                  {lesson.grammar.commonMistake && (
+                    <div className="rounded-2xl border border-amber-300 dark:border-amber-400/35 bg-amber-50/70 dark:bg-[#18143F] p-4 space-y-3">
+                      <div className="text-xs font-extrabold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                        Atenção · Erro Comum de Brasileiros vs. Forma Natural
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-300 dark:border-rose-400/30 p-3">
+                          <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300 mb-1">
+                            ✗ Evite dizer assim
+                          </div>
+                          <p className="text-sm font-semibold text-rose-900 dark:text-rose-100 line-through">
+                            {lesson.grammar.commonMistake.wrongEn}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakEnglish(lesson.grammar.commonMistake!.rightEn, 0.94)}
+                          className="text-left rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-400/35 p-3 hover:border-emerald-500 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between text-[11px] font-bold text-emerald-700 dark:text-emerald-300 mb-1">
+                            <span>✓ Forma correta e natural</span>
+                            <span className="inline-flex items-center gap-1">
+                              <Volume2 className="w-3.5 h-3.5" /> Ouvir
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold text-emerald-950 dark:text-emerald-100">
+                            {lesson.grammar.commonMistake.rightEn}
+                          </p>
+                        </button>
+                      </div>
+                      <p className="text-xs text-slate-700 dark:text-indigo-200/90 leading-relaxed">
+                        {lesson.grammar.commonMistake.tipPt}
+                      </p>
+                    </div>
+                  )}
+
                   <div className="space-y-3">
                     {lesson.grammar.exercises.map((ex, i) => {
                       const picked = grammarAnswers[ex.id];
@@ -1433,6 +1489,12 @@ export function LessonPlayer({
                       );
                     })}
                   </div>
+
+                  {lesson.activitiesPack?.matchingPairs && lesson.activitiesPack.matchingPairs.length > 0 && (
+                    <div className="mt-5">
+                      <VocabQuickMatchDrill key={lesson.id} pairs={lesson.activitiesPack.matchingPairs} />
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1456,81 +1518,23 @@ export function LessonPlayer({
                   )}
                 </div>
 
-                <div className="p-6 space-y-5">
-                  <div className="space-y-3.5">
-                    {lesson.quiz.map((q, idx) => {
-                      const picked = quizAnswers[q.id] || '';
-                      return (
-                        <div
-                          key={q.id}
-                          className="rounded-xl bg-slate-50 dark:bg-[#0D1036] border border-slate-200 dark:border-indigo-400/20 p-4 space-y-2.5"
-                        >
-                          <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                            {idx + 1}. {q.prompt}
-                          </p>
-                          {q.options && q.options.length > 0 ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {q.options.map((opt) => {
-                                const isPicked = picked === opt;
-                                const isRight = opt === q.correctAnswer;
-                                return (
-                                  <button
-                                    key={opt}
-                                    type="button"
-                                    onClick={() => setQuizAnswers((p) => ({ ...p, [q.id]: opt }))}
-                                    className={`p-3 rounded-xl border text-left text-xs sm:text-sm cursor-pointer transition-colors ${
-                                      !quizSubmitted
-                                        ? isPicked
-                                          ? 'bg-rose-100 dark:bg-violet-600/35 border-rose-500 dark:border-violet-400 text-rose-950 dark:text-white font-semibold'
-                                          : 'bg-white dark:bg-[#15184B] border-slate-200 dark:border-indigo-400/25 text-slate-800 dark:text-indigo-100 hover:border-rose-400'
-                                        : isPicked && isRight
-                                          ? 'bg-emerald-100 dark:bg-emerald-500/20 border-emerald-500 text-emerald-950 dark:text-emerald-100 font-semibold'
-                                          : isPicked && !isRight
-                                            ? 'bg-rose-100 dark:bg-rose-500/20 border-rose-500 text-rose-950 dark:text-rose-100 font-semibold'
-                                            : isRight
-                                              ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-400 text-emerald-800 dark:text-emerald-200'
-                                              : 'bg-slate-100 dark:bg-[#101340] border-slate-200 dark:border-indigo-400/10 text-slate-400 dark:text-indigo-300/50'
-                                    }`}
-                                  >
-                                    {opt}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <input
-                              type="text"
-                              value={picked}
-                              onChange={(e) => setQuizAnswers((p) => ({ ...p, [q.id]: e.target.value }))}
-                              placeholder="Digite sua resposta em inglês..."
-                              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#15184B] border border-slate-300 dark:border-indigo-400/30 text-sm text-slate-900 dark:text-white"
-                            />
-                          )}
-                          {quizSubmitted && (
-                            <p className="text-xs font-medium text-sky-800 dark:text-cyan-300">
-                              Gabarito: <strong>{q.correctAnswer}</strong> — {q.explanationPt}
-                            </p>
-                          )}
-                        </div>
+                <div className="p-6">
+                  <FullActivitiesArena
+                    key={lesson.id}
+                    lesson={lesson}
+                    quizAnswers={quizAnswers}
+                    setQuizAnswers={setQuizAnswers}
+                    quizSubmitted={quizSubmitted}
+                    quizScorePercent={quizScorePercent}
+                    quizCorrectCount={quizCorrectCount}
+                    onSubmitQuiz={() => {
+                      setQuizSubmitted(true);
+                      void persistActivity('exercises', true, quizScorePercent);
+                      setCompletionBanner(
+                        `Quiz corrigido (${quizScorePercent}%)! Aula concluída e registrada no seu progresso.`
                       );
-                    })}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuizSubmitted(true);
-                        void persistActivity('exercises', true, quizScorePercent);
-                        setCompletionBanner(
-                          `Quiz corrigido (${quizScorePercent}%)! Aula concluída e registrada no seu progresso.`
-                        );
-                      }}
-                      className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-green-500 hover:brightness-105 text-[#052116] font-display font-extrabold text-sm cursor-pointer shadow-lg shadow-emerald-600/25"
-                    >
-                      Corrigir Quiz e Concluir Aula
-                    </button>
-                  </div>
+                    }}
+                  />
                 </div>
               </div>
             )}

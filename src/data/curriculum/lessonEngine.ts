@@ -417,6 +417,223 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
 
   const minWords = seed.cefr === 'KIDS' ? 12 : seed.cefr === 'A1' ? 25 : seed.cefr === 'A2' ? 45 : seed.cefr === 'B1' ? 75 : 110;
 
+  // Helper: convert an affirmative English sentence into a natural negative & interrogative example
+  const toNaturalNegative = (sentence: string, fallbackWord: string): string => {
+    const raw = (sentence || '').trim();
+    if (!raw || raw.includes('?') || raw.includes('!')) {
+      return `I don't usually forget to use "${fallbackWord}" in real conversations.`;
+    }
+    const s = raw.replace(/[.]+$/, '');
+    if (/^(I|You|We|They|He|She|It|This|That|There)\s+(am|is|are|was|were)\b/i.test(s) && !/\bnot\b/i.test(s)) {
+      return `${s.replace(/\b(am|is|are|was|were)\b/i, '$1 not')}.`;
+    }
+    if (/^(I|You|We|They|He|She|It)\s+(can|will|should|would|could|must)\b/i.test(s) && !/\bnot\b/i.test(s)) {
+      return `${s.replace(/\b(can|will|should|would|could|must)\b/i, '$1 not')}.`;
+    }
+    if (/^(He|She|It)\s+([a-z]+)s\b/.test(s)) {
+      return `${s.replace(/^(He|She|It)\s+([a-z]+)s\b/, "$1 doesn't $2")}.`;
+    }
+    if (/^(I|You|We|They)\s+([a-z]+)\b/.test(s)) {
+      return `${s.replace(/^(I|You|We|They)\s+([a-z]+)\b/, "$1 don't $2")}.`;
+    }
+    return `I don't usually forget to use "${fallbackWord}" in real conversations.`;
+  };
+
+  const toNaturalQuestion = (sentence: string, fallbackWord: string): string => {
+    const raw = (sentence || '').trim();
+    if (raw.endsWith('?') && raw.length >= 8) {
+      return raw;
+    }
+    const s = raw.replace(/[.!?]+$/, '');
+    const beMatch = s.match(/^(I|You|We|They|He|She|It)\s+(am|is|are|was|were|can|will|should|would)\s+(.+)$/i);
+    if (beMatch) {
+      const subj = beMatch[1].toLowerCase() === 'i' ? 'you' : beMatch[1].toLowerCase();
+      const aux =
+        beMatch[2].toLowerCase() === 'am'
+          ? 'Are'
+          : beMatch[2].charAt(0).toUpperCase() + beMatch[2].slice(1).toLowerCase();
+      return `${aux} ${subj} ${beMatch[3]}?`;
+    }
+    const thirdMatch = s.match(/^(He|She|It)\s+([a-z]+)s\s+(.+)$/i);
+    if (thirdMatch) {
+      return `Does ${thirdMatch[1].toLowerCase()} ${thirdMatch[2]} ${thirdMatch[3]}?`;
+    }
+    const baseMatch = s.match(/^(I|You|We|They)\s+([a-z]+)\s+(.+)$/i);
+    if (baseMatch) {
+      const subj = baseMatch[1].toLowerCase() === 'i' ? 'you' : baseMatch[1].toLowerCase();
+      return `Do ${subj} ${baseMatch[2]} ${baseMatch[3]}?`;
+    }
+    return `Do you often use "${fallbackWord}" in everyday conversation?`;
+  };
+
+  // Build 3 Sentence Builder challenges from real lesson examples
+  const sentenceBuilderPool = safePool.slice(0, 3);
+  const sentenceBuilders = sentenceBuilderPool.map((item, idx) => {
+    const cleanTarget = (item.exampleEn || `I practice ${item.word} every day`).trim().replace(/[.!?]+$/, '');
+    const words = cleanTarget.split(/\s+/).filter(Boolean);
+    const shuffled = deterministicShuffle(words, `${seed.id}-sb-${idx}`);
+    // Ensure scrambled order differs from target whenever possible
+    if (shuffled.length > 1 && shuffled.join(' ') === words.join(' ')) {
+      const tmp = shuffled[0];
+      shuffled[0] = shuffled[shuffled.length - 1];
+      shuffled[shuffled.length - 1] = tmp;
+    }
+    return {
+      id: `${seed.id}-sb-${idx + 1}`,
+      translationPt: `Monte a frase usando "${item.word}" (${item.translationPt})`,
+      targetSentence: cleanTarget,
+      scrambledWords: shuffled,
+    };
+  });
+
+  // Build Matching Pairs (4 to 5 unique vocabulary pairs)
+  const matchingPairs = safePool.slice(0, Math.min(5, safePool.length)).map((item, idx) => ({
+    id: `${seed.id}-mp-${idx + 1}`,
+    leftEn: item.word,
+    rightPt: item.translationPt,
+    ipa: item.ipa,
+  }));
+
+  // Build Word-Bank Cloze (3 contextual fill-in-the-blank items)
+  const clozePool = safePool.slice(0, 3);
+  const wordBankClozeItems = clozePool.map((item, idx) => {
+    const full = item.exampleEn || `We use ${item.word} in this situation.`;
+    const regex = new RegExp(`\\b${escapeRegExp(item.word)}\\b`, 'i');
+    const match = full.match(regex);
+    if (match && match.index !== undefined) {
+      return {
+        id: `${seed.id}-clz-${idx + 1}`,
+        beforeBlank: full.slice(0, match.index),
+        afterBlank: full.slice(match.index + match[0].length),
+        correctWord: match[0],
+        hintPt: item.translationPt,
+        fullSentence: full,
+      };
+    }
+    return {
+      id: `${seed.id}-clz-${idx + 1}`,
+      beforeBlank: `In English, "${item.translationPt}" is expressed as `,
+      afterBlank: '.',
+      correctWord: item.word,
+      hintPt: item.translationPt,
+      fullSentence: `In English, "${item.translationPt}" is expressed as ${item.word}.`,
+    };
+  });
+  const clozeWordBank = deterministicShuffle(
+    uniqueOptions([...wordBankClozeItems.map((c) => c.correctWord), v3.word, v4.word]),
+    `${seed.id}-clz-bank`
+  );
+
+  // Build Listening Cloze Challenge (extract lines from listening dialogue or examples)
+  const dialogueLines = (seed.listeningDialogue || '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[A-Za-zÀ-ÿ0-9\s]{1,22}:\s*/, '').trim())
+    .filter((l) => l.length >= 16);
+
+  const listeningClozeItems = safePool.slice(0, 3).map((item, idx) => {
+    const matchingLine = dialogueLines.find((line) =>
+      new RegExp(`\\b${escapeRegExp(item.word)}\\b`, 'i').test(line)
+    );
+    const sourceSentence = matchingLine || item.exampleEn;
+    const regex = new RegExp(`\\b${escapeRegExp(item.word)}\\b`, 'i');
+    const found = sourceSentence.match(regex);
+    if (found && found.index !== undefined) {
+      return {
+        id: `${seed.id}-lclz-${idx + 1}`,
+        beforeBlank: sourceSentence.slice(0, found.index),
+        afterBlank: sourceSentence.slice(found.index + found[0].length),
+        answer: found[0],
+        fullSentence: sourceSentence,
+      };
+    }
+    const words = sourceSentence.replace(/[.!?]+$/, '').split(/\s+/);
+    const pickIdx = Math.max(1, Math.min(words.length - 1, Math.floor(words.length / 2)));
+    const pickedWord = words[pickIdx] || item.word;
+    return {
+      id: `${seed.id}-lclz-${idx + 1}`,
+      beforeBlank: `${words.slice(0, pickIdx).join(' ')} `,
+      afterBlank: ` ${words.slice(pickIdx + 1).join(' ')}.`,
+      answer: pickedWord,
+      fullSentence: sourceSentence,
+    };
+  });
+  const listeningWordBank = deterministicShuffle(
+    uniqueOptions([...listeningClozeItems.map((c) => c.answer), v3.word]),
+    `${seed.id}-lclz-bank`
+  );
+
+  // Build Dictation Challenge (2 real audio sentences)
+  const dictationItems = [
+    {
+      id: `${seed.id}-dic-1`,
+      audioText: v0.exampleEn,
+      hintPt: `Dica: envolve "${v0.translationPt}" (${v0.word})`,
+    },
+    {
+      id: `${seed.id}-dic-2`,
+      audioText: v1.exampleEn,
+      hintPt: `Dica: envolve "${v1.translationPt}" (${v1.word})`,
+    },
+  ];
+
+  // Build realistic Brazilian EFL Common Mistake contrast card tailored to this lesson
+  const buildCommonMistake = (): { wrongEn: string; rightEn: string; tipPt: string } => {
+    const rightEn = v0.exampleEn;
+    if (/\bhow are you\b/i.test(rightEn)) {
+      return {
+        wrongEn: 'Good morning! How you are today?',
+        rightEn,
+        tipPt: 'Em perguntas com o verbo "to be", o verbo vem ANTES do sujeito ("How are you?", e não "How you are?").',
+      };
+    }
+    if (/\b(don't|doesn't|didn't)\b/i.test(rightEn)) {
+      return {
+        wrongEn: rightEn.replace(/\b(don't|doesn't|didn't)\b/i, 'no'),
+        rightEn,
+        tipPt: 'Em inglês, não usamos "no" antes de verbos; use o auxiliar correto (don\'t / doesn\'t / didn\'t).',
+      };
+    }
+    if (/\b(am|is|are)\b/i.test(rightEn)) {
+      return {
+        wrongEn: rightEn.replace(/\b(am|is|are)\b/i, '').replace(/\s{2,}/g, ' ').trim(),
+        rightEn,
+        tipPt: `Não omita o verbo "to be" nem traduza ao pé da letra. Siga a estrutura "${seed.grammarFormula}".`,
+      };
+    }
+    return {
+      wrongEn: `Is very important to know "${v0.word}" without subject.`,
+      rightEn: `It is very important to use "${v0.word}" naturally: ${rightEn}`,
+      tipPt: `Em inglês toda frase precisa de sujeito (ex.: "It is...") e da ordem correta da estrutura "${seed.grammarFormula}".`,
+    };
+  };
+  const commonMistake = buildCommonMistake();
+
+  // Free Speaking Production prompts (real communicative output!)
+  const freeProductionPrompts = [
+    {
+      id: `${seed.id}-fp-1`,
+      questionEn: `How do you use "${v0.word}" in your daily routine or work?`,
+      questionPt: `Responda em inglês falando sobre sua rotina usando "${v0.word}" (${v0.translationPt}).`,
+      starterEn: `In my daily life, I usually use ${v0.word} when...`,
+      targetWords: [v0.word, v1.word],
+    },
+    {
+      id: `${seed.id}-fp-2`,
+      questionEn: `Can you give a real example about "${seed.title}" using "${v2.word}"?`,
+      questionPt: `Crie uma frase pessoal em voz alta conectando o tema da aula com "${v2.word}" (${v2.translationPt}).`,
+      starterEn: `For me, ${v2.word} is important because...`,
+      targetWords: [v2.word, v3.word],
+    },
+  ];
+
+  // Clickable Writing Sentence Starters
+  const sentenceStarters = [
+    `In my daily life, ${v0.word} is very important because...`,
+    `When I talk about ${seed.title.toLowerCase()}, I usually...`,
+    `Another useful example is "${v1.word}", for instance...`,
+    `In conclusion, practicing ${v2.word} helps me...`,
+  ];
+
   return {
     id: seed.id,
     courseId: seed.courseId,
@@ -430,7 +647,7 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
     theme: seed.theme,
     estimatedMinutes: seed.cefr === 'KIDS' ? 15 : 25,
     isFreePreview: isLessonFreeTrial(seed),
-    introductionPt: `Bem-vindo à Aula ${seed.lessonNumber} (${seed.cefr}): "${seed.title}". Inserida no tema "${seed.theme}", esta lição integra vocabulário contextualizado, compreensão auditiva, leitura guiada, gramática aplicada (${seed.grammarTopic}), prática oral e produção escrita progressiva.`,
+    introductionPt: `Bem-vindo à Aula ${seed.lessonNumber} (${seed.cefr}): "${seed.title}". Inserida no tema "${seed.theme}", esta lição segue o ciclo completo Ativação → Apresentação → Atividades Práticas → Produção Real com foco em "${seed.grammarTopic}".`,
     objectivesPt:
       seed.customObjectives && seed.customObjectives.length > 0
         ? seed.customObjectives
@@ -438,14 +655,20 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
             `Dominar ${vocabulary.length} termos essenciais de "${seed.title}" com pronúncia IPA e uso real.`,
             `Aplicar a estrutura "${seed.grammarTopic}" (${seed.grammarFormula}) em frases afirmativas, negativas e interrogativas.`,
             `Compreender textos e diálogos autênticos de nível ${seed.cefr} sem depender de tradução literal.`,
-            `Produzir frases faladas (gravação própria) e um texto escrito estruturado sobre o tema.`,
+            `Produzir frases faladas (Role-Play + fala livre com %) e um texto escrito estruturado sobre o tema.`,
           ],
     warmUp: {
-      questionPt: `Antes de mergulhar na aula, conecte seu conhecimento prévio: o que significa "${v0.word}" na frase abaixo?`,
+      activationHookPt: `Pense na sua rotina antes de começar "${seed.title}": como você já se sente ao falar sobre "${seed.theme}" em inglês?`,
+      activationChoicesPt: [
+        'Ainda travo e quero aprender as frases essenciais do zero',
+        'Entendo algumas palavras, mas preciso destravar na fala',
+        'Já consigo me virar e quero soar mais natural e fluente',
+      ],
+      questionPt: `Aquecimento Rápido: ouça a frase abaixo e escolha o significado exato de "${v0.word}" no contexto:`,
       promptEn: v0.exampleEn,
       options: warmUpOptions,
       correctAnswer: v0.translationPt,
-      feedbackPt: `Ótimo aquecimento! "${v0.word}" significa "${v0.translationPt}" (${v0.ipa}).`,
+      feedbackPt: `Excelente ativação! "${v0.word}" significa "${v0.translationPt}" (${v0.ipa}). Agora seu cérebro já está pronto para a apresentação!`,
     },
     vocabulary,
     reading: {
@@ -476,12 +699,23 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
           correctAnswer: v0.word,
           explanationPt: `"${v0.word}" aparece no contexto com o sentido de "${v0.translationPt}".`,
         },
+        {
+          id: `${seed.id}-r3`,
+          question: `Qual destas expressões do vocabulário da aula representa "${v1.translationPt}"?`,
+          options: deterministicShuffle(uniqueOptions([v1.word, v0.word, v2.word, v3.word]), `${seed.id}-r3`),
+          correctAnswer: v1.word,
+          explanationPt: `"${v1.word}" (${v1.ipa}) significa "${v1.translationPt}". Exemplo: ${v1.exampleEn}`,
+        },
       ],
     },
     listening: {
       title: `Listening Practice: ${seed.title}`,
-      contextPt: `Ouça atentamente o diálogo/áudio em inglês (você pode ajustar a velocidade entre 0.75x, 1.0x e 1.25x, pausar ou repetir quantas vezes precisar). Só abra a transcrição se quiser conferir detalhes.`,
+      contextPt: `Ouça atentamente o diálogo em inglês (ajuste a velocidade entre 0.75x, 1.0x e 1.25x), complete as lacunas ouvindo e depois responda às questões.`,
       scriptEn: seed.listeningDialogue,
+      clozeChallenge: {
+        wordBank: listeningWordBank,
+        items: listeningClozeItems,
+      },
       questions: [
         {
           id: `${seed.id}-l1`,
@@ -500,7 +734,7 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
         },
         {
           id: `${seed.id}-l2`,
-          question: `Qual termo desta aula é claramente empregado no áudio para significar "${v0.translationPt}"?`,
+          question: `Qual termo desta aula é claramente empregado para significar "${v0.translationPt}"?`,
           options: deterministicShuffle([v0.word, v2.word, v3.word, 'umbrella'], `${seed.id}-l2`),
           correctAnswer: v0.word,
           explanationPt: `Você ouviu "${v0.word}" (${v0.translationPt}) contextualizado no diálogo.`,
@@ -512,14 +746,9 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       explanationPt: seed.grammarNotePt,
       structure: seed.grammarFormula,
       affirmative: [v0.exampleEn, v1.exampleEn],
-      negative: [
-        `In contrast, avoid misusing "${v0.word}" without the pattern (${seed.grammarTopic}).`,
-        `We do not skip practicing "${v2.word}" in real sentences.`,
-      ],
-      interrogative: [
-        `How do you naturally apply "${v0.word}" using ${seed.grammarTopic}?`,
-        `Can you create a question with "${v1.word}" about ${seed.theme}?`,
-      ],
+      negative: [toNaturalNegative(v0.exampleEn, v0.word), toNaturalNegative(v1.exampleEn, v1.word)],
+      interrogative: [toNaturalQuestion(v0.exampleEn, v0.word), toNaturalQuestion(v1.exampleEn, v1.word)],
+      commonMistake,
       exercises: grammarExercises,
     },
     speaking: {
@@ -529,25 +758,26 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
               id: `${seed.id}-sp${idx + 1}`,
               en: p.en,
               pt: p.pt || p.en,
-              tipPt: p.tipPt || 'Ouça o modelo, repita em voz alta e grave sua pronúncia para comparar.',
+              tipPt: p.tipPt || 'Ouça o modelo, repita em voz alta e avalie sua pronúncia em %.',
             }))
           : vocabulary.slice(0, 4).map((item, idx) => ({
               id: `${seed.id}-sp${idx + 1}`,
               en: item.exampleEn,
               pt: `Foco em "${item.word}" (${item.translationPt})`,
-              tipPt: `Pronuncie "${item.word}" (${item.ipa}) com clareza e grave sua voz para ouvir e comparar.`,
+              tipPt: `Pronuncie "${item.word}" (${item.ipa}) com clareza e clique em Avaliar Fala (%).`,
             })),
       dialoguePrompt: {
         scenarioPt:
           seed.customSpeaking?.scenarioPt?.trim() ||
-          `Simulação de diálogo (${seed.cefr}) sobre "${seed.title}": ouça a fala do parceiro, grave sua resposta em voz alta e reproduza para autoavaliação.`,
+          `Simulação de Diálogo (Role-Play ${seed.cefr}) sobre "${seed.title}": ouça a fala do parceiro, responda em voz alta e veja sua precisão em %.`,
         partnerLineEn:
           seed.customSpeaking?.partnerLineEn?.trim() ||
-          `Tell me — how does "${v0.word}" connect to ${seed.title.toLowerCase()} in your daily life?`,
+          `Hi! Let's talk about ${seed.title.toLowerCase()}. How do you use "${v0.word}" in your day?`,
         suggestedResponseEn:
           seed.customSpeaking?.suggestedResponseEn?.trim() ||
           `${v0.exampleEn} Also, ${v1.exampleEn}`,
       },
+      freeProductionPrompts,
     },
     writing: {
       taskType: seed.cefr === 'C1' || seed.cefr === 'C2' ? 'Ensaio Analítico / Memorando' : seed.cefr === 'KIDS' ? 'Frases Divertidas' : 'Parágrafo Contextualizado',
@@ -561,6 +791,8 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       ],
       modelAnswerEn:
         seed.writingModelAnswer?.trim() || `${v0.exampleEn} ${v1.exampleEn} ${v2.exampleEn} ${v3.exampleEn}`,
+      sentenceStarters,
+      targetWords: vocabulary.slice(0, 5).map((v) => v.word),
     },
     interactive: {
       type: seed.lessonNumber % 2 === 1 ? 'sentence_ordering' : 'matching',
@@ -571,6 +803,15 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
       sentenceTarget: targetSentence,
       scrambledWords: scrambled,
       pairs: vocabulary.slice(0, 4).map((v) => ({ left: v.word, right: v.translationPt })),
+    },
+    activitiesPack: {
+      sentenceBuilders,
+      matchingPairs,
+      wordBankCloze: {
+        wordBank: clozeWordBank,
+        items: wordBankClozeItems,
+      },
+      dictationItems,
     },
     quiz:
       Array.isArray(seed.customQuiz) && seed.customQuiz.length > 0
@@ -584,9 +825,9 @@ export function getFullLesson(lessonId: string, customOverride?: Partial<LessonS
           }))
         : quiz,
     summaryPt: [
-      `Vocabulário aprendido: ${vocabulary.map((v) => `${v.word} (${v.translationPt})`).join(', ')}.`,
-      `Estrutura gramatical dominada: ${seed.grammarTopic} — ${seed.grammarFormula}.`,
-      `Próximo passo recomendado: revise seus flashcards no sistema de repetição espaçada (SRS) em 24 horas.`,
+      `Vocabulário fixado: ${vocabulary.map((v) => `${v.word} (${v.translationPt})`).join(', ')}.`,
+      `Estrutura gramatical aplicada: ${seed.grammarTopic} — ${seed.grammarFormula}.`,
+      `Próximo passo recomendado: revise seus flashcards em 24h e pratique no Speaking Lab.`,
     ],
     kidsSongLyric: seed.kidsSongLyric,
     videoUrl: seed.videoUrl,

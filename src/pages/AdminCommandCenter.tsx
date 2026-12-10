@@ -814,6 +814,160 @@ export function AdminCommandCenter() {
     setFeedback(`Conteúdo, HTML e áudios TTS do bloco "${SECTION_BLOCKS_META[key].title}" limpos e ocultados (você pode reativá-lo a qualquer momento).`);
   };
 
+  const handleAutoFillPedagogicalBlocks = () => {
+    const topicTitle = singleForm.title.trim() || singleForm.theme.trim() || 'Everyday English Communication';
+    const topicTheme = singleForm.theme.trim() || topicTitle;
+    const grammarFocus = singleForm.grammarTopic.trim() || `Key structures for ${topicTheme}`;
+    const existingVocab = parseVocabLines(singleForm.vocabText).map(
+      ([word, translationPt, ipa, partOfSpeech, exampleEn]) => ({
+        word: word || 'practice',
+        translationPt: translationPt || 'praticar',
+        ipa: ipa || '/ˈpræk.tɪs/',
+        partOfSpeech: partOfSpeech || 'expression',
+        exampleEn: exampleEn || `I practice ${word || 'English'} every day.`,
+      })
+    );
+    const readingSentences = singleForm.readingText
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 12);
+
+    const filledBlocks: string[] = [];
+    const next: SingleLessonFormState = { ...singleForm };
+
+    if (!next.objectivesText.trim()) {
+      next.objectivesText = [
+        `Compreender e usar vocabulário essencial sobre "${topicTitle}" em situações reais.`,
+        `Aplicar a estrutura "${grammarFocus}" na leitura, escuta e montagem de frases.`,
+        `Produzir respostas próprias falando em voz alta (Role-Play) e escrevendo um pequeno texto em inglês.`,
+      ].join('\n');
+      filledBlocks.push('Objetivos');
+    }
+
+    const vocabPool =
+      existingVocab.length >= 3
+        ? existingVocab
+        : [
+            {
+              word: 'usually',
+              translationPt: 'geralmente',
+              ipa: '/ˈjuː.ʒu.ə.li/',
+              partOfSpeech: 'adverb',
+              exampleEn: `I usually practice ${topicTheme.toLowerCase()} in the morning.`,
+            },
+            {
+              word: 'actually',
+              translationPt: 'na verdade',
+              ipa: '/ˈæk.tʃu.ə.li/',
+              partOfSpeech: 'adverb',
+              exampleEn: `Actually, this topic is very useful in real conversations.`,
+            },
+            {
+              word: 'comfortable',
+              translationPt: 'confortável / confiante',
+              ipa: '/ˈkʌmf.tə.bəl/',
+              partOfSpeech: 'adjective',
+              exampleEn: `I feel more comfortable speaking English every week.`,
+            },
+            {
+              word: 'improve',
+              translationPt: 'melhorar / evoluir',
+              ipa: '/ɪmˈpruːv/',
+              partOfSpeech: 'verb',
+              exampleEn: `Daily practice helps me improve my pronunciation quickly.`,
+            },
+          ];
+
+    if (!next.vocabText.trim()) {
+      next.vocabText = vocabPool
+        .map((v) => `${v.word} | ${v.translationPt} | ${v.ipa} | ${v.partOfSpeech} | ${v.exampleEn}`)
+        .join('\n');
+      filledBlocks.push('Vocabulary');
+    }
+
+    if (!next.readingText.trim()) {
+      next.readingHeadline = next.readingHeadline.trim() || `Real-Life English: ${topicTitle}`;
+      next.readingText = `In everyday life, talking about ${topicTheme.toLowerCase()} is one of the best ways to build fluency. ${vocabPool[0].exampleEn} ${vocabPool[1].exampleEn} When you repeat clear expressions aloud and connect them to your routine, you remember them much faster. ${vocabPool[2].exampleEn}`;
+      next.readingPt = `No dia a dia, conversar sobre "${topicTheme}" é uma das melhores formas de construir fluência. Quando você repete expressões claras em voz alta e conecta com a sua rotina, memoriza muito mais rápido.`;
+      filledBlocks.push('Reading');
+    }
+
+    if (!next.listeningDialogue.trim() && !next.transcription.trim()) {
+      next.listeningDialogue = [
+        `Alex: Hi! Today we are talking about ${topicTitle}. How do you usually practice?`,
+        `Maya: ${vocabPool[0].exampleEn}`,
+        `Alex: That sounds great! Do you feel confident using these expressions?`,
+        `Maya: Yes! ${vocabPool[2].exampleEn}`,
+      ].join('\n');
+      filledBlocks.push('Listening');
+    }
+
+    if (!next.grammarTopic.trim() || !next.grammarFormula.trim() || !next.grammarNotePt.trim()) {
+      if (!next.grammarTopic.trim()) next.grammarTopic = grammarFocus;
+      if (!next.grammarFormula.trim()) next.grammarFormula = 'Subject + Main Verb / Auxiliary + Key Expression + Context';
+      if (!next.grammarNotePt.trim()) {
+        next.grammarNotePt = `Use esta estrutura ao falar sobre "${topicTitle}". Observe a ordem natural das palavras em inglês (Sujeito + Verbo + Complemento) e pratique as formas afirmativa, negativa e interrogativa em voz alta.`;
+      }
+      filledBlocks.push('Grammar');
+    }
+
+    if (!next.speakingPhrasesText.trim()) {
+      const phraseLines =
+        readingSentences.length >= 3
+          ? readingSentences
+              .slice(0, 4)
+              .map((s) => `${s} | Pratique a frase do texto em voz alta. | Fale com ritmo natural e boa entonação.`)
+          : vocabPool
+              .slice(0, 4)
+              .map(
+                (v) =>
+                  `${v.exampleEn} | Exemplo com "${v.word}" (${v.translationPt}). | Destaque a pronúncia de "${v.word}".`
+              );
+      next.speakingPhrasesText = phraseLines.join('\n');
+      filledBlocks.push('Speaking');
+    }
+
+    if (!next.speakingScenarioPt.trim()) {
+      next.speakingScenarioPt = `Você está conversando com um amigo estrangeiro sobre "${topicTitle}" e precisa responder de forma natural.`;
+    }
+    if (!next.speakingPartnerLineEn.trim()) {
+      next.speakingPartnerLineEn = `Hey! Tell me a little bit about ${topicTheme.toLowerCase()} in your daily life.`;
+    }
+    if (!next.speakingSuggestedResponseEn.trim()) {
+      next.speakingSuggestedResponseEn =
+        readingSentences[0] || `${vocabPool[0].exampleEn} ${vocabPool[2].exampleEn}`;
+    }
+
+    if (!next.writingPromptPt.trim()) {
+      next.writingPromptPt = `Escreva um pequeno parágrafo pessoal em inglês sobre "${topicTitle}", usando pelo menos 3 palavras-chave desta aula e 2 frases completas.`;
+      filledBlocks.push('Writing');
+    }
+    if (!next.writingModelAnswer.trim()) {
+      next.writingModelAnswer = `${vocabPool[0].exampleEn} ${vocabPool[1].exampleEn} ${vocabPool[3]?.exampleEn || vocabPool[2].exampleEn}`;
+    }
+
+    if (!next.exercisesText.trim()) {
+      const v0 = vocabPool[0];
+      const v1 = vocabPool[1] || vocabPool[0];
+      const v2 = vocabPool[2] || vocabPool[0];
+      const v3 = vocabPool[3] || vocabPool[0];
+      next.exercisesText = [
+        `Qual é o significado mais adequado de "${v0.word}" no contexto desta aula? | ${v0.translationPt} ; ${v1.translationPt} ; ${v2.translationPt} ; ${v3.translationPt} | ${v0.translationPt} | "${v0.word}" significa "${v0.translationPt}".`,
+        `Complete a frase corretamente: "${v1.exampleEn.replace(new RegExp(`\\b${v1.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), '_____')}" | ${v1.word} ; ${v0.word} ; ${v2.word} ; ${v3.word} | ${v1.word} | A palavra "${v1.word}" (${v1.translationPt}) completa a frase com sentido natural.`,
+        `Qual frase está estruturada corretamente em inglês para o tema "${topicTheme}"? | ${v2.exampleEn} ; I very like to ${v2.word} every day ; Does you ${v2.word} yesterday? ; No have ${v2.word} here | ${v2.exampleEn} | Esta opção respeita a ordem e o auxiliar corretos em inglês.`,
+        `Qual expressão combina melhor com "${v3.translationPt}"? | ${v3.word} ; ${v0.word} ; ${v1.word} ; ${v2.word} | ${v3.word} | "${v3.word}" equivale a "${v3.translationPt}".`,
+      ].join('\n');
+      filledBlocks.push('Exercises');
+    }
+
+    setSingleForm(next);
+    setFeedback(
+      filledBlocks.length > 0
+        ? `Pronto! Auto-preenchemos ${filledBlocks.length} bloco(s) vazios (${filledBlocks.join(', ')}) sem apagar o que você já escreveu. Clique em Preview ou Salvar Aula!`
+        : 'Todos os blocos pedagógicos já possuem conteúdo preenchido! Revise ou clique em Preview para testar como aluno.'
+    );
+  };
+
   const handleBulkFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1529,6 +1683,79 @@ export function AdminCommandCenter() {
                     </button>
                   </div>
                 </div>
+
+                {/* 4-STAGE PEDAGOGICAL COMPLETENESS TRACKER + 1-CLICK AUTO-FILL */}
+                {(() => {
+                  const hasActivation = Boolean(
+                    singleForm.title.trim() &&
+                      (singleForm.objectivesText.trim() || singleForm.youtubeUrl.trim() || singleForm.htmlContent.trim())
+                  );
+                  const hasPresentation = Boolean(
+                    singleForm.readingText.trim() ||
+                      singleForm.listeningDialogue.trim() ||
+                      singleForm.grammarTopic.trim() ||
+                      singleForm.vocabText.trim()
+                  );
+                  const hasActivities = Boolean(singleForm.exercisesText.trim() || singleForm.vocabText.trim());
+                  const hasProduction = Boolean(
+                    (singleForm.speakingPhrasesText.trim() || singleForm.speakingPartnerLineEn.trim()) &&
+                      singleForm.writingPromptPt.trim()
+                  );
+                  const stages = [
+                    { label: '01. Ativação', ok: hasActivation, hint: 'Título, vídeo/texto e objetivos' },
+                    { label: '02. Apresentação', ok: hasPresentation, hint: 'Reading, Listening, Grammar & Vocab' },
+                    { label: '03. Atividades', ok: hasActivities, hint: 'Arena 5 atividades + Quiz' },
+                    { label: '04. Produção', ok: hasProduction, hint: 'Speaking Role-Play + Writing' },
+                  ];
+                  const readyCount = stages.filter((s) => s.ok).length;
+
+                  return (
+                    <div className="rounded-2xl bg-gradient-to-r from-violet-950/80 via-[#15184F] to-indigo-950/80 border border-violet-400/35 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-extrabold uppercase tracking-wide text-amber-300 flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Ciclo Pedagógico da Aula ({readyCount}/4 etapas completas)</span>
+                          </div>
+                          <p className="text-[11px] text-indigo-200/85 mt-0.5">
+                            Toda aula salva já ganha automaticamente Ativação, Montar Frases, Ligar Pares, Lacunas e Ditado. Use o botão ao lado para preencher blocos vazios em 1 clique.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleAutoFillPedagogicalBlocks}
+                          className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-105 text-[#140D33] font-display font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer shadow-md shrink-0"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          Auto-Preencher Atividades & Produção
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                        {stages.map((st) => (
+                          <div
+                            key={st.label}
+                            className={`rounded-xl border px-3 py-2 text-xs ${
+                              st.ok
+                                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100'
+                                : 'bg-[#0D1036]/80 border-indigo-400/20 text-indigo-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 font-bold">
+                              <span>{st.label}</span>
+                              {st.ok ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              ) : (
+                                <span className="text-[10px] text-amber-300 font-mono">Faltando</span>
+                              )}
+                            </div>
+                            <div className="text-[10px] opacity-75 mt-0.5 truncate">{st.hint}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* 8 SEPARATE, MOVABLE, HIDEABLE, EDITABLE BLOCKS */}
                 <div className="space-y-3">
